@@ -188,7 +188,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v6 · 19/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v7 · 19/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -752,7 +752,7 @@ async function startLive(){
   const canManual=caps.exposureMode&&caps.exposureMode.includes&&caps.exposureMode.includes('manual')&&caps.exposureTime&&caps.iso;
   if(canManual&&await setupManual()){
     Live.mode='manual';
-    liveMsg('Mode continu et silencieux : l’appli règle elle-même l’exposition de la caméra.'+(caps.colorTemperature?' Balance des blancs : '+wbLabel(filmWB())+'.':''));
+    liveMsg('Mode continu et silencieux : l’appli règle elle-même l’exposition de la caméra.'+wbNote());
     Live.timer=setInterval(tickManual,350);
     return;
   }
@@ -760,7 +760,7 @@ async function startLive(){
     try{Live.ic=new ImageCapture(Live.track);Live.pc=await Live.ic.getPhotoCapabilities();}catch(e){Live.pc=null;}
     Live.mode='photo';
     $('#shoot-btn').hidden=false;$('#cont-l').hidden=false;
-    liveMsg('Cadre la scène, puis appuie sur Mesurer. Chaque mesure prend une photo (un déclic peut se faire entendre).');
+    liveMsg('Cadre la scène, puis appuie sur Mesurer. Chaque mesure prend une photo (un déclic peut se faire entendre).'+wbNote());
     return;
   }
   Live.mode=null;
@@ -788,6 +788,7 @@ function filmWB(){
   if(f&&/\d+T$/i.test(f.name))return 3200;
   return 5500;
 }
+const wbNote=()=>Live.caps&&Live.caps.colorTemperature?' Balance des blancs : '+wbLabel(filmWB())+'.':' Ce téléphone ne laisse pas l’appli régler la balance des blancs de l’aperçu.';
 const wbLabel=k=>k==null?'automatique (pellicule noir et blanc)':k<4000?'tungstène (3 200 K), comme ta pellicule':'lumière du jour (5 500 K), comme ta pellicule';
 async function syncWB(){
   if(!Live.on||!Live.track)return;
