@@ -188,7 +188,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v7 · 19/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v8 · 19/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -224,6 +224,8 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
     <section class="card">
       <h3>Mesure en direct</h3>
       <div class="cam" id="cam-box" hidden><video id="cam" playsinline muted autoplay></video><div class="reticle" aria-hidden="true"></div></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="look" color-interpolation-filters="linearRGB"><feComponentTransfer><feFuncR id="look-r" type="linear" slope="1"/><feFuncG id="look-g" type="linear" slope="1"/><feFuncB id="look-b" type="linear" slope="1"/></feComponentTransfer></filter></svg>
+      <label class="check" for="film-look" id="film-look-l" hidden><input type="checkbox" id="film-look"> Aperçu aux couleurs de la pellicule</label>
       <p class="small" id="live-msg" aria-live="polite">Vise la scène avec la caméra du téléphone : la mesure se fait au centre du cercle.</p>
       <div class="btns">
         <button class="btn primary" id="live-btn" type="button">Lancer la mesure</button>
@@ -744,6 +746,8 @@ async function startLive(){
   cam.srcObject=Live.stream;
   try{await cam.play();}catch(e){}
   $('#cam-box').hidden=false;
+  $('#film-look').checked=settings.filmLook;$('#film-look-l').hidden=false;
+  Look.g=null;clearInterval(Look.timer);Look.timer=setInterval(lookStep,300);
   $('#live-btn').textContent='Arrêter';$('#live-btn').classList.remove('primary');
 
   let caps={};try{caps=(Live.track.getCapabilities&&Live.track.getCapabilities())||{};}catch(e){}
@@ -772,11 +776,41 @@ function stopLive(keepMsg){
   if(Live.stream)Live.stream.getTracks().forEach(t=>t.stop());
   Live.stream=null;Live.track=null;Live.on=false;Live.mode=null;Live.ic=null;
   cam.srcObject=null;
+  clearInterval(Look.timer);Look.timer=0;Look.g=null;cam.style.filter='';$('#film-look-l').hidden=true;
   $('#cam-box').hidden=true;$('#shoot-btn').hidden=true;$('#cont-l').hidden=true;$('#cont').checked=false;
   $('#live-btn').textContent='Lancer la mesure';$('#live-btn').classList.add('primary');
   if(!keepMsg)liveMsg('Vise la scène avec la caméra du téléphone : la mesure se fait au centre du cercle.');
 }
 $('#live-btn').addEventListener('click',()=>{Live.on?stopLive():startLive();});
+
+/* aperçu « naturel » : comme l'appareil photo du téléphone, on corrige à l'affichage
+   la dominante (méthode du gris moyen) et on éclaircit l'image. Seul l'affichage change :
+   la mesure lit toujours l'image brute de la caméra. */
+const lookCv=document.createElement('canvas');lookCv.width=32;lookCv.height=24;
+const lookCx=lookCv.getContext('2d',{willReadFrequently:true});
+const Look={timer:0,g:null};
+function lookStep(){
+  if(!Live.on||!cam.videoWidth)return;
+  if(settings.filmLook){cam.style.filter='';Look.g=null;return;}
+  lookCx.drawImage(cam,0,0,32,24);
+  const d=lookCx.getImageData(0,0,32,24).data;
+  let r=0,g=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i]>245||d[i+1]>245||d[i+2]>245)continue;
+    r+=lin(d[i]);g+=lin(d[i+1]);b+=lin(d[i+2]);n++;
+  }
+  if(n<20||g<=0)return;
+  r/=n;g/=n;b/=n;
+  const m=(r+g+b)/3,Y=0.2126*r+0.7152*g+0.0722*b;
+  const k=clamp(0.2/Math.max(Y,1e-4),0.6,6);
+  const tgt=[clamp(m/r,0.4,2.5)*k,clamp(m/g,0.4,2.5)*k,clamp(m/b,0.4,2.5)*k];
+  Look.g=Look.g?Look.g.map((v,i)=>v+0.4*(tgt[i]-v)):tgt;
+  $('#look-r').setAttribute('slope',Look.g[0].toFixed(3));
+  $('#look-g').setAttribute('slope',Look.g[1].toFixed(3));
+  $('#look-b').setAttribute('slope',Look.g[2].toFixed(3));
+  cam.style.filter='url(#look)';
+}
+$('#film-look').addEventListener('change',e=>{settings.filmLook=e.target.checked;saveSettings();lookStep();});
 
 /* balance des blancs calée sur la pellicule chargée :
    lumière du jour (5500 K) pour la couleur, tungstène (3200 K) pour les films « T »,
