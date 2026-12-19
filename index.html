@@ -189,7 +189,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v9 · 19/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v10 · 19/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -302,6 +302,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         <input type="text" id="s-note" placeholder="Facultatif" autocomplete="off" enterkeyhint="done">
       </label>
       <label class="check" for="s-attach"><input type="checkbox" id="s-attach" disabled> <span id="s-attach-l">Aucune mesure de lumière</span></label>
+      <label class="check" for="s-star"><input type="checkbox" id="s-star"> <span>Filtre étoile ★ <span class="muted small">(aucune correction d’exposition)</span></span></label>
       <label class="field" for="s-mode">Réglage utilisé
         <select id="s-mode"><option value="n">Normal · f/11</option><option value="f8">Flash sans pile · f/8</option><option value="fl">Flash avec pile · f/8</option></select>
       </label>
@@ -1094,6 +1095,7 @@ function renderShots(){
     if(md==='f8')meta.append(el('span',{class:'tag fl',text:'f/8 sans pile'}));
     if(md==='fl')meta.append(el('span',{class:'tag fl',text:'flash'}));
     if(s.bulb)meta.append(el('span',{class:'tag',text:'B '+fmtT(s.bulb)}));
+    if(s.star)meta.append(el('span',{class:'tag',text:'★ filtre étoile'}));
     box.append(el('div',{class:'item'},el('span',{class:'n',text:pad(s.n)}),el('div',{class:'txt',text:s.note||'Sans note'}),meta));
   });
 }
@@ -1103,7 +1105,7 @@ function addShot(){
   const o=clone(r);
   const withEv=$('#s-attach').checked&&st.evSet;
   const mode=$('#s-mode').value;
-  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,mode,bulb:(withEv&&st.bulb)?Math.round(bulbT(st.ev,mode==='n'?N_NORMAL:N_FLASH)*100)/100:null,note:$('#s-note').value.trim()});
+  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,mode,bulb:(withEv&&st.bulb)?Math.round(bulbT(st.ev,mode==='n'?N_NORMAL:N_FLASH)*100)/100:null,note:$('#s-note').value.trim(),...($('#s-star').checked?{star:true}:{})});
   $('#s-note').value='';
   save(o);
 }
