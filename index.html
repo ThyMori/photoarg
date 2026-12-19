@@ -113,7 +113,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 input[type=range]{width:100%;accent-color:var(--accent);height:32px;margin:0}
 label.field{display:flex;flex-direction:column;gap:6px;font-size:.8rem;color:var(--muted);min-width:0}
-input[type=text],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;min-width:0}
+input[type=text],input[type=search],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;min-width:0}
 textarea{min-height:110px;resize:vertical}
 .check{display:flex;align-items:center;gap:10px;font-size:.95rem;min-height:40px}
 .check input{width:20px;height:20px;accent-color:var(--accent);margin:0}
@@ -158,6 +158,29 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border
 nav.tabs div{max-width:560px;margin-inline:auto;display:flex}
 nav.tabs button{flex:1;appearance:none;background:none;border:0;border-top:3px solid transparent;font:inherit;font-size:.82rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:14px 4px 13px;min-height:52px;cursor:pointer}
 nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--accent)}
+.filters{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.filters .chip{flex:0 0 auto;min-height:40px;padding:8px 12px}
+.lib{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto;padding:2px;margin:-2px}
+.lib .chip{min-height:52px}
+.lib .chip .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;background:var(--muted)}
+.dot[data-t="couleur"]{background:var(--accent)}
+.dot[data-t="diapo"]{background:var(--bad)}
+.dot[data-t="cine"]{background:var(--flash)}
+.dot[data-t="nb"]{background:var(--ink)}
+.fiche{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.fiche .tags{display:flex;flex-wrap:wrap;gap:6px}
+.meters{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;font-size:.85rem}
+.meters .lv{display:flex;gap:3px}
+.meters .lv i{width:18px;height:8px;border-radius:2px;background:var(--line)}
+.meters .lv i.on{background:var(--accent)}
+.meters .lv em{font-style:normal;font-size:.75rem;color:var(--muted);margin-left:6px}
+.qd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.qd ul{margin:4px 0 0;padding-left:1.1em;font-size:.88rem;display:flex;flex-direction:column;gap:3px}
+.qd .good h3{color:var(--good)}
+.qd .bad h3{color:var(--bad)}
+@media (max-width:380px){.qd{grid-template-columns:1fr}}
+.tip{font-size:.9rem;background:var(--bg);border-radius:8px;padding:10px 12px;border-left:3px solid var(--accent)}
 @media (prefers-reduced-motion:reduce){.mark,.sw .track,.sw .track::after{transition:none}}
 </style>
 </head>
@@ -242,12 +265,19 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 
     <section class="card" id="newroll" hidden>
       <h3>Nouvelle pellicule</h3>
+      <p class="small muted">Choisis ta pellicule dans la bibliothèque : l’appli règle l’ISO et adapte ses conseils à sa tolérance d’exposition.</p>
+      <div class="filters" id="lib-filters" role="group" aria-label="Type de pellicule"></div>
+      <label class="field" for="lib-q">Rechercher
+        <input type="search" id="lib-q" placeholder="ex. Portra, HP5, 400" autocomplete="off">
+      </label>
+      <div class="lib" id="lib-list" role="group" aria-label="Bibliothèque de pellicules"></div>
+      <div id="lib-detail"></div>
       <label class="field" for="nr-name">Nom
-        <input type="text" id="nr-name" value="Kodak Ultramax 400" autocomplete="off">
+        <input type="text" id="nr-name" value="" autocomplete="off">
       </label>
       <div class="grid2">
         <label class="field" for="nr-iso">ISO
-          <select id="nr-iso"><option>100</option><option>200</option><option selected>400</option><option>800</option><option>1600</option></select>
+          <select id="nr-iso"><option>25</option><option>50</option><option>80</option><option>100</option><option>125</option><option>160</option><option>200</option><option>320</option><option selected>400</option><option>800</option><option>1600</option><option>3200</option></select>
         </label>
         <label class="field" for="nr-poses">Poses
           <select id="nr-poses"><option value="24">24 poses · 48 vues</option><option value="36" selected>36 poses · 72 vues</option></select>
@@ -327,7 +357,7 @@ const lget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 /* ---------- réglages ---------- */
-const settings=Object.assign({iso:400,cal:0},lget('h35n-settings',{}));
+const settings=Object.assign({iso:400,cal:0,filmId:null},lget('h35n-settings',{}));
 const saveSettings=()=>lset('h35n-settings',settings);
 /* H35N : f/11 en position normale, f/8 en position flash (même sans pile), 1/100 s */
 const N_NORMAL=11,N_FLASH=8,SHUTTER=0.01;
@@ -339,6 +369,162 @@ function fmtT(t){
   if(t<10)return fmt(t,1)+' s';
   if(t<120)return Math.round(t)+' s';
   return fmt(t/60,1)+' min';
+}
+
+/* ---------- bibliothèque de pellicules ----------
+   grain, contraste, saturation : 1 (fin / doux / sobre) à 5 (marqué / fort / vif) ; saturation null en N&B.
+   lat : [sous-ex. tolérée, surex. encore idéale, surex. encore acceptable], en diaphragmes. */
+const FTYPES={couleur:'Couleur',nb:'Noir et blanc',diapo:'Diapositive',cine:'Cinéma'};
+const FILMS=[
+  {id:'kodak-gold-200',name:'Kodak Gold 200',type:'couleur',iso:200,dev:'C-41',grain:3,contraste:3,saturation:4,lat:[1,2,4],
+   q:['Teintes chaudes et dorées, très flatteuses au soleil','Bon marché et facile à trouver','Pardonne bien la surexposition'],
+   d:['Grain visible en demi-format','Un peu juste en lumière faible','Verts parfois tirant sur le jaune'],
+   c:'Parfaite en été et en plein jour. Par temps couvert, passe vite en position flash.'},
+  {id:'kodak-colorplus-200',name:'Kodak ColorPlus 200',type:'couleur',iso:200,dev:'C-41',grain:3,contraste:3,saturation:3,lat:[1,2,3.5],
+   q:['La moins chère des Kodak','Rendu chaud et nostalgique','Idéale pour débuter'],
+   d:['Grain assez marqué','Couleurs moins précises que Gold','Ombres vite bouchées si sous-exposée'],
+   c:'Réserve-la aux journées lumineuses : à 200 ISO, le H35N manque de lumière dès que le ciel se couvre.'},
+  {id:'kodak-ultramax-400',name:'Kodak Ultramax 400',type:'couleur',iso:400,dev:'C-41',grain:3,contraste:4,saturation:4,lat:[1,2.5,4],
+   q:['Polyvalente : soleil, ombre, intérieur lumineux','Couleurs vives et chaudes','Grande tolérance à la surexposition'],
+   d:['Grain présent, surtout dans les ombres','Contraste un peu fort en plein soleil','Peaux parfois trop orangées'],
+   c:'Le meilleur choix tout-terrain pour le H35N : 400 ISO compense l’ouverture fixe à f/11.'},
+  {id:'fujifilm-200',name:'Fujifilm 200',type:'couleur',iso:200,dev:'C-41',grain:3,contraste:3,saturation:3,lat:[1,2,3.5],
+   q:['Rendu naturel, un peu plus neutre que Gold','Bons verts et bleus','Prix raisonnable'],
+   d:['Grain visible en demi-format','Peu adaptée à la lumière faible'],
+   c:'À utiliser en extérieur, de jour. Par temps gris, prévois la position flash.'},
+  {id:'fujifilm-400',name:'Fujifilm 400',type:'couleur',iso:400,dev:'C-41',grain:3,contraste:3,saturation:4,lat:[1,2.5,4],
+   q:['Couleurs vives et chaudes','400 ISO polyvalente','Tolère bien la surexposition'],
+   d:['Grain présent dans les ombres','Dominante chaude parfois marquée'],
+   c:'Une bonne alternative à Ultramax pour le H35N, du plein soleil à l’ombre.'},
+  {id:'kodak-portra-160',name:'Kodak Portra 160',type:'couleur',iso:160,dev:'C-41',grain:1,contraste:2,saturation:2,lat:[1,3,5],
+   q:['Grain très fin','Peaux magnifiques, tons doux','Énorme latitude en surexposition'],
+   d:['Chère','Trop lente pour le H35N hors plein soleil','Couleurs sages, peu de punch'],
+   c:'À réserver au grand soleil : l’exposition juste à f/11 demande beaucoup de lumière.'},
+  {id:'kodak-portra-400',name:'Kodak Portra 400',type:'couleur',iso:400,dev:'C-41',grain:2,contraste:2,saturation:3,lat:[1,3,5],
+   q:['Grain fin pour une 400','Peaux et tons naturels superbes','Encaisse 3 diaphragmes de surexposition sans broncher'],
+   d:['Chère','Couleurs un peu ternes si sous-exposée','Moins de contraste que les pellicules grand public'],
+   c:'Excellent mariage avec le H35N : sa tolérance absorbe la surexposition du plein soleil à f/11.'},
+  {id:'kodak-portra-800',name:'Kodak Portra 800',type:'couleur',iso:800,dev:'C-41',grain:3,contraste:3,saturation:3,lat:[1,3,5],
+   q:['Permet de photographier sans flash à l’ombre et en fin de journée','Peaux réussies','Tolère beaucoup de surexposition'],
+   d:['Très chère','Grain visible','Plein soleil : forte surexposition à f/11'],
+   c:'Pour le soir, les intérieurs lumineux et l’hiver. En plein soleil, elle reste exploitable grâce à sa latitude.'},
+  {id:'kodak-ektar-100',name:'Kodak Ektar 100',type:'couleur',iso:100,dev:'C-41',grain:1,contraste:4,saturation:5,lat:[0.7,1.5,3],
+   q:['Grain extrêmement fin','Couleurs saturées et éclatantes','Idéale pour paysages et ciels'],
+   d:['Peu tolérante à la sous-exposition','Peaux souvent trop rouges','Trop lente pour le H35N hors plein soleil'],
+   c:'Uniquement par beau temps. Le moindre nuage impose la position flash.'},
+  {id:'kodak-proimage-100',name:'Kodak Pro Image 100',type:'couleur',iso:100,dev:'C-41',grain:2,contraste:3,saturation:3,lat:[1,2,3.5],
+   q:['Grain fin','Couleurs naturelles et chaudes','Prix doux pour une pellicule pro'],
+   d:['Lente pour le H35N','Moins facile à trouver'],
+   c:'Par grand soleil seulement, sinon la photo sera sous-exposée.'},
+  {id:'lomo-cn-100',name:'Lomography Color Negative 100',type:'couleur',iso:100,dev:'C-41',grain:2,contraste:4,saturation:4,lat:[1,2,3.5],
+   q:['Couleurs vives et saturées','Grain fin'],
+   d:['Lente pour le H35N','Dominantes parfois imprévisibles'],
+   c:'À réserver aux journées très ensoleillées.'},
+  {id:'lomo-cn-400',name:'Lomography Color Negative 400',type:'couleur',iso:400,dev:'C-41',grain:3,contraste:4,saturation:4,lat:[1,2.5,4],
+   q:['Couleurs saturées et chaudes','Polyvalente','Bonne tolérance à la surexposition'],
+   d:['Grain présent','Rendu moins régulier d’un rouleau à l’autre'],
+   c:'Bon choix tout-terrain pour le H35N.'},
+  {id:'lomo-cn-800',name:'Lomography Color Negative 800',type:'couleur',iso:800,dev:'C-41',grain:4,contraste:4,saturation:4,lat:[1,2.5,4],
+   q:['Lumière faible, intérieurs, soirées','Couleurs vives','Moins chère que Portra 800'],
+   d:['Grain marqué','Plein soleil : forte surexposition à f/11'],
+   c:'Idéale pour l’hiver, la fin de journée et les intérieurs avec le H35N.'},
+  {id:'harman-phoenix-200',name:'Harman Phoenix 200',type:'couleur',iso:200,dev:'C-41',grain:4,contraste:5,saturation:4,lat:[0.7,1,2.5],
+   q:['Rendu original, très contrasté','Halos rouges autour des hautes lumières','Une pellicule « expérimentale » assumée'],
+   d:['Peu de latitude','Dominantes et grain marqués','Résultats imprévisibles'],
+   c:'Expose-la juste : en plein soleil à f/11, c’est ce qui lui convient le mieux. Évite les scènes sombres.'},
+  {id:'cinestill-50d',name:'CineStill 50D',type:'cine',iso:50,dev:'C-41',grain:1,contraste:3,saturation:3,lat:[1,2,3.5],
+   q:['Grain quasi invisible','Rendu cinéma, couleurs justes à la lumière du jour','Halos rouges autour des lumières vives'],
+   d:['Très lente pour le H35N','Chère'],
+   c:'Seulement en plein soleil, plage, neige. Ailleurs, la photo sera sombre.'},
+  {id:'cinestill-400d',name:'CineStill 400D',type:'cine',iso:400,dev:'C-41',grain:2,contraste:3,saturation:3,lat:[1,2.5,4],
+   q:['Rendu cinéma lumière du jour','Grain fin pour une 400','Halos autour des lumières'],
+   d:['Chère','Halos parfois gênants'],
+   c:'Très bon choix pour le H35N, de jour comme à l’ombre.'},
+  {id:'cinestill-800t',name:'CineStill 800T',type:'cine',iso:800,dev:'C-41',grain:3,contraste:3,saturation:3,lat:[1,2,3],
+   q:['Ambiance nocturne unique','Halos rouges autour des néons et lampadaires','Équilibrée pour la lumière artificielle'],
+   d:['Dominante bleue à la lumière du jour','Chère','Plein soleil : forte surexposition à f/11'],
+   c:'La nuit en ville, sous les néons, en mode bulb ou avec le flash. Le jour, les photos virent au bleu.'},
+  {id:'kodak-e100',name:'Kodak Ektachrome E100',type:'diapo',iso:100,dev:'E-6',grain:1,contraste:4,saturation:4,lat:[0.5,0.5,1],
+   q:['Diapositives lumineuses, couleurs franches','Grain très fin','Projection possible'],
+   d:['Presque aucune tolérance d’exposition','Chère, développement E-6 plus rare','Hautes lumières vite brûlées'],
+   c:'Délicate sur le H35N : il faut une lumière de plein soleil, sans contre-jour. Vérifie chaque mesure.'},
+  {id:'fuji-velvia-50',name:'Fujifilm Velvia 50',type:'diapo',iso:50,dev:'E-6',grain:1,contraste:5,saturation:5,lat:[0.3,0.3,0.7],
+   q:['Saturation légendaire','Grain invisible','Paysages spectaculaires'],
+   d:['Aucune tolérance d’exposition','Très lente pour le H35N','Peaux peu flatteuses'],
+   c:'Peu adaptée au H35N : seulement plein soleil, neige ou plage, et encore.'},
+  {id:'ilford-hp5',name:'Ilford HP5 Plus 400',type:'nb',iso:400,dev:'N&B',grain:3,contraste:3,saturation:null,lat:[1,2.5,4],
+   q:['Très tolérante, difficile à rater','Gris riches, rendu classique','Supporte le développement poussé'],
+   d:['Grain bien visible en demi-format','Contraste un peu doux par temps gris'],
+   c:'Le N&B idéal pour le H35N : tout-terrain, il pardonne les écarts de lumière.'},
+  {id:'kodak-trix-400',name:'Kodak Tri-X 400',type:'nb',iso:400,dev:'N&B',grain:3,contraste:4,saturation:null,lat:[1,2.5,4],
+   q:['Le grand classique du reportage','Noirs profonds, bon contraste','Très tolérante'],
+   d:['Grain marqué','Plus chère que HP5'],
+   c:'Excellente sur le H35N, en ville comme en extérieur.'},
+  {id:'ilford-fp4',name:'Ilford FP4 Plus 125',type:'nb',iso:125,dev:'N&B',grain:2,contraste:3,saturation:null,lat:[1,2,3.5],
+   q:['Grain fin','Belle gamme de gris','Tolérante'],
+   d:['Lente pour le H35N'],
+   c:'De beaux résultats par temps ensoleillé. À l’ombre, passe en position flash.'},
+  {id:'ilford-delta-100',name:'Ilford Delta 100',type:'nb',iso:100,dev:'N&B',grain:1,contraste:3,saturation:null,lat:[1,1.5,3],
+   q:['Grain très fin','Grande netteté'],
+   d:['Lente pour le H35N','Moins tolérante que les grains classiques'],
+   c:'Plein soleil uniquement avec le H35N.'},
+  {id:'ilford-delta-400',name:'Ilford Delta 400',type:'nb',iso:400,dev:'N&B',grain:2,contraste:3,saturation:null,lat:[1,2,3.5],
+   q:['Grain plus fin que HP5','Netteté moderne'],
+   d:['Plus chère','Rendu plus « lisse », moins de caractère'],
+   c:'Très bon choix polyvalent pour le H35N.'},
+  {id:'ilford-delta-3200',name:'Ilford Delta 3200',type:'nb',iso:3200,dev:'N&B',grain:5,contraste:3,saturation:null,lat:[1,2,3.5],
+   q:['Lumière très faible, intérieurs, concerts','Grain spectaculaire'],
+   d:['Grain très marqué','Plein soleil : surexposition énorme à f/11'],
+   c:'Uniquement en intérieur ou de nuit : en extérieur de jour, même la latitude du N&B ne suffit pas.'},
+  {id:'kodak-tmax-100',name:'Kodak T-Max 100',type:'nb',iso:100,dev:'N&B',grain:1,contraste:3,saturation:null,lat:[0.7,1.5,3],
+   q:['Grain extrêmement fin','Très nette'],
+   d:['Lente pour le H35N','Sensible aux erreurs de développement'],
+   c:'Plein soleil uniquement avec le H35N.'},
+  {id:'kodak-tmax-400',name:'Kodak T-Max 400',type:'nb',iso:400,dev:'N&B',grain:2,contraste:3,saturation:null,lat:[1,2,3.5],
+   q:['Grain fin pour une 400','Très nette','Bonne tolérance'],
+   d:['Rendu plus clinique que Tri-X','Chère'],
+   c:'Bonne polyvalente pour le H35N.'},
+  {id:'ilford-panf-50',name:'Ilford Pan F Plus 50',type:'nb',iso:50,dev:'N&B',grain:1,contraste:4,saturation:null,lat:[0.7,1,2],
+   q:['Grain invisible','Noirs profonds et contraste élevé'],
+   d:['Très lente pour le H35N','Peu tolérante'],
+   c:'Peu adaptée au H35N : uniquement plein soleil, plage, neige.'},
+  {id:'ilford-xp2',name:'Ilford XP2 Super 400',type:'nb',iso:400,dev:'C-41',grain:2,contraste:2,saturation:null,lat:[1,3,5],
+   q:['Noir et blanc développé en labo couleur (C-41)','Énorme tolérance à la surexposition','Grain fin'],
+   d:['Tirages parfois teintés si le labo ne fait pas attention','Contraste assez doux'],
+   c:'Le N&B le plus simple avec le H35N : tolérant et développable partout.'},
+  {id:'kentmere-100',name:'Kentmere Pan 100',type:'nb',iso:100,dev:'N&B',grain:2,contraste:3,saturation:null,lat:[1,1.5,3],
+   q:['Bon marché','Grain fin'],
+   d:['Lente pour le H35N','Moins de nuances qu’une FP4'],
+   c:'Plein soleil uniquement avec le H35N.'},
+  {id:'kentmere-400',name:'Kentmere Pan 400',type:'nb',iso:400,dev:'N&B',grain:4,contraste:3,saturation:null,lat:[1,2,3],
+   q:['Bon marché','400 ISO polyvalente'],
+   d:['Grain marqué','Moins tolérante que HP5'],
+   c:'Une bonne pellicule d’entraînement pour le H35N.'},
+  {id:'fomapan-100',name:'Fomapan 100 Classic',type:'nb',iso:100,dev:'N&B',grain:2,contraste:3,saturation:null,lat:[0.7,1.5,3],
+   q:['Très bon marché','Rendu vintage'],
+   d:['Lente pour le H35N','Base fragile, rayures possibles'],
+   c:'Plein soleil uniquement avec le H35N.'},
+  {id:'fomapan-400',name:'Fomapan 400 Action',type:'nb',iso:400,dev:'N&B',grain:4,contraste:3,saturation:null,lat:[0.7,1.5,3],
+   q:['Très bon marché','Rendu vintage'],
+   d:['Grain marqué','Plutôt 200-320 ISO en réalité : ombres vite bouchées'],
+   c:'Mieux vaut la charger à 200 ISO dans l’appli pour garder des ombres détaillées.'},
+  {id:'lomochrome-purple',name:'LomoChrome Purple',type:'couleur',iso:400,dev:'C-41',grain:3,contraste:3,saturation:5,lat:[1,2,3.5],
+   q:['Verts virant au violet, bleus au vert','Effet surréaliste garanti'],
+   d:['Chère','Couleurs imprévisibles','Plutôt 100-400 ISO selon l’effet voulu'],
+   c:'Fais-la vivre en plein soleil, dans la verdure : l’effet violet y est le plus fort.'}
+];
+const filmById=id=>FILMS.find(f=>f.id===id)||null;
+const curFilm=()=>filmById(settings.filmId);
+const DEF_LAT=[1,1.5,3];
+const curLat=()=>{const f=curFilm();return f?f.lat:DEF_LAT;};
+function lightDesc(ev){
+  if(ev>=14.5)return 'plein soleil';
+  if(ev>=13.5)return 'soleil voilé';
+  if(ev>=12.5)return 'ciel nuageux lumineux';
+  if(ev>=11.5)return 'ciel couvert';
+  if(ev>=10.5)return 'ombre ou ciel très couvert';
+  if(ev>=9)return 'fin de journée, intérieur très lumineux';
+  return 'intérieur ou nuit';
 }
 
 /* écart d'exposition en diaphragmes : négatif = sous-exposé, positif = surexposé */
@@ -367,14 +553,15 @@ let items=lget('h35n-items',{});
 /* ---------- verdict ---------- */
 /* m : réglage conseillé (n = normal f/11, f8 = position flash sans pile, fl = flash avec pile) */
 function verdict(ev){
-  const d=ev-idealEV();
+  const d=ev-idealEV(),[lu,lo,lmax]=curLat(),f=curFilm();
+  const film=f?f.name:'la pellicule';
   let r;
   if(d<-3)r={k:'flash',w:'Flash',m:'fl',pill:'Flash + pile · f/8',t:'Trop sombre, même à f/8. Mets une pile, passe en position flash et approche-toi du sujet.'};
   else if(d<-2)r={k:'flash',w:'f/8 ou flash',m:'f8',pill:'Position flash · f/8',t:'Passe en position flash (f/8). Sans pile, la photo sera encore un peu sombre ; avec une pile, le flash éclaire un sujet proche.'};
-  else if(d<-1)r={k:'limit',w:'Passe à f/8',m:'f8',pill:'Flash sans pile · f/8',t:'Mets le commutateur en position flash, sans pile : l’ouverture passe de f/11 à f/8, soit environ 1 diaphragme de lumière en plus.'};
-  else if(d<=1.5)r={k:'ideal',w:'Idéal',m:'n',pill:'Normal · f/11',t:'Exposition juste en position normale. Pas besoin de flash.'};
-  else if(d<=3)r={k:'bright',w:'Lumineux',m:'n',pill:'Normal · f/11',t:'Légère surexposition : les hautes lumières seront lavées, mais ça passe. Reste en position normale.'};
-  else r={k:'over',w:'Trop de lumière',m:'n',pill:'Normal · f/11',t:'Forte surexposition, même à f/11. Cherche l’ombre ou un ciel voilé, ou charge une pellicule 200 ISO.'};
+  else if(d<-lu)r={k:'limit',w:'Passe à f/8',m:'f8',pill:'Flash sans pile · f/8',t:'Mets le commutateur en position flash, sans pile : l’ouverture passe de f/11 à f/8, soit environ 1 diaphragme de lumière en plus.'};
+  else if(d<=lo)r={k:'ideal',w:'Idéal',m:'n',pill:'Normal · f/11',t:'Exposition juste en position normale'+(f&&d>1.5?' : '+film+' encaisse bien ce léger excès de lumière':'')+'. Pas besoin de flash.'};
+  else if(d<=lmax)r={k:'bright',w:'Lumineux',m:'n',pill:'Normal · f/11',t:(f&&f.type==='diapo'?'Surexposition : sur diapositive, les hautes lumières vont brûler. Cherche une lumière plus douce si possible.':'Légère surexposition : les hautes lumières seront lavées, mais ça passe. Reste en position normale.')};
+  else r={k:'over',w:'Trop de lumière',m:'n',pill:'Normal · f/11',t:'Forte surexposition, même à f/11, au-delà de ce que '+film+' tolère. Cherche l’ombre ou un ciel voilé, ou charge une pellicule moins sensible.'};
   r.d=d;
   return r;
 }
@@ -383,7 +570,8 @@ function verdict(ev){
 const pct=ev=>(clamp(ev,2,16)-2)/14*100;
 function buildGauge(){
   const I=idealEV();
-  const z=[[2,I-3,'var(--flash)'],[I-3,I-2,'color-mix(in srgb,var(--flash) 55%,var(--warn))'],[I-2,I-1,'var(--warn)'],[I-1,I+1.5,'var(--good)'],[I+1.5,I+3,'var(--warn)'],[I+3,16,'var(--bad)']];
+  const [lu,lo,lmax]=curLat();
+  const z=[[2,I-3,'var(--flash)'],[I-3,I-2,'color-mix(in srgb,var(--flash) 55%,var(--warn))'],[I-2,I-lu,'var(--warn)'],[I-lu,I+lo,'var(--good)'],[I+lo,I+lmax,'var(--warn)'],[I+lmax,16,'var(--bad)']];
   $('#bar').style.background='linear-gradient(90deg,'+z.map(([a,b,c])=>{const col=`color-mix(in srgb,${c} 72%,var(--bg))`;return `${col} ${pct(a)}%,${col} ${pct(b)}%`;}).join(',')+')';
 }
 function buildTicks(){
@@ -393,7 +581,8 @@ function buildTicks(){
 
 /* ---------- mesure ---------- */
 function updateSettingsUI(){
-  $('#specs').replaceChildren(el('span',{text:'f/11 · f/8 en position flash'}),el('span',{text:'1/100 s'}),el('span',{text:'ISO '+settings.iso}));
+  const f=curFilm();
+  $('#specs').replaceChildren(el('span',{text:'f/11 · f/8 en position flash'}),el('span',{text:'1/100 s'}),el('span',{text:'ISO '+settings.iso}),...(f?[el('span',{text:f.name})]:[]));
   $('#cal-range').value=String(settings.cal);$('#cal-read').textContent=(settings.cal>=0?'+':'−')+fmt(Math.abs(settings.cal))+' EV';
   buildGauge();
 }
@@ -690,6 +879,60 @@ $('#imp').addEventListener('change',async e=>{
   }catch(err){msg.textContent='Ce fichier n’est pas une sauvegarde du carnet.';}
 });
 
+/* ---------- choix dans la bibliothèque ---------- */
+const lib={type:'tous',q:'',sel:null};
+const LEVELS={grain:['très fin','fin','moyen','marqué','très marqué'],contraste:['très doux','doux','moyen','fort','très fort'],saturation:['sobre','douce','naturelle','vive','très vive']};
+function meter(label,key,v){
+  const lv=el('span',{class:'lv','aria-label':label+' : '+LEVELS[key][v-1]});
+  for(let i=1;i<=5;i++)lv.append(el('i',{class:i<=v?'on':''}));
+  lv.append(el('em',{text:LEVELS[key][v-1]}));
+  return [el('span',{class:'muted',text:label}),lv];
+}
+function filmCard(f,iso){
+  iso=iso||f.iso;
+  const I=log2(N_NORMAL*N_NORMAL/SHUTTER)-log2(iso/100);
+  const m=el('div',{class:'meters'},meter('Grain','grain',f.grain),meter('Contraste','contraste',f.contraste),f.saturation?meter('Couleurs','saturation',f.saturation):null);
+  const [lu,lo,lmax]=f.lat;
+  const latTxt='Tolère environ −'+fmt(lu)+' diaph en sous-exposition et jusqu’à +'+fmt(lmax)+' en surexposition (idéal jusqu’à +'+fmt(lo)+').';
+  return el('div',{class:'fiche'},
+    el('div',{class:'tags'},el('span',{class:'tag',text:FTYPES[f.type]}),el('span',{class:'tag',text:'ISO '+f.iso}),el('span',{class:'tag',text:'Dév. '+f.dev})),
+    m,
+    el('p',{class:'small'},el('b',{text:'Latitude · '}),latTxt),
+    el('div',{class:'qd'},
+      el('div',{class:'good'},el('h3',{text:'Qualités'}),el('ul',null,f.q.map(t=>el('li',{text:t})))),
+      el('div',{class:'bad'},el('h3',{text:'Défauts'}),el('ul',null,f.d.map(t=>el('li',{text:t}))))),
+    el('p',{class:'tip'},el('b',{text:'Sur le H35N · '}),f.c+' Exposition juste à f/11 vers EV '+fmt(I)+' ('+lightDesc(I)+'), à f/8 vers EV '+fmt(I-STOP8)+' ('+lightDesc(I-STOP8)+').')
+  );
+}
+function renderLib(){
+  const fb=$('#lib-filters');fb.replaceChildren();
+  [['tous','Toutes'],...Object.entries(FTYPES)].forEach(([k,lab])=>fb.append(el('button',{class:'chip',type:'button','aria-pressed':String(lib.type===k),onclick:()=>{lib.type=k;renderLib();}},el('span',{text:lab}))));
+  const q=lib.q.trim().toLowerCase();
+  const list=FILMS.filter(f=>(lib.type==='tous'||f.type===lib.type)&&(!q||(f.name+' '+f.iso+' '+FTYPES[f.type]).toLowerCase().includes(q)));
+  const box=$('#lib-list');box.replaceChildren();
+  list.forEach(f=>box.append(el('button',{class:'chip',type:'button','aria-pressed':String(lib.sel===f.id),onclick:()=>pickFilm(f.id)},
+    el('span',{class:'nm'},el('span',{class:'dot','data-t':f.type,'aria-hidden':'true'}),el('span',{text:f.name})),el('span',{class:'ev',text:f.iso+' ISO'}))));
+  if(!list.length)box.append(el('p',{class:'empty',text:'Aucune pellicule ne correspond.'}));
+  box.append(el('button',{class:'chip',type:'button','aria-pressed':String(lib.sel==='autre'),onclick:()=>pickFilm('autre')},el('span',{text:'Autre pellicule (saisie libre)'})));
+  const det=$('#lib-detail'),f=filmById(lib.sel);
+  det.replaceChildren(f?filmCard(f,+$('#nr-iso').value):'');
+}
+function pickFilm(id){
+  lib.sel=id;
+  const f=filmById(id);
+  if(f){$('#nr-name').value=f.name;$('#nr-iso').value=String(f.iso);}
+  else{$('#nr-name').value='';$('#nr-name').focus();}
+  renderLib();
+}
+function openNewRoll(){
+  lib.type='tous';lib.q='';lib.sel=null;$('#lib-q').value='';$('#nr-name').value='';
+  renderLib();
+  $('#newroll').hidden=false;
+  $('#newroll').scrollIntoView({block:'start',behavior:'smooth'});
+}
+$('#lib-q').addEventListener('input',e=>{lib.q=e.target.value;renderLib();});
+$('#nr-iso').addEventListener('change',()=>{if(filmById(lib.sel))renderLib();});
+
 /* ---------- pellicules ---------- */
 const rolls=()=>Object.values(items).filter(x=>x&&x.kind==='roll').sort((a,b)=>b.created-a.created);
 function activeRoll(){
@@ -711,10 +954,10 @@ function renderRolls(){
   const bar=$('#rolls-bar'),act=activeRoll();
   bar.replaceChildren();
   rolls().forEach(r=>{
-    bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(!!act&&act.id===r.id),onclick:()=>{st.activeId=r.id;lset('h35n-active',r.id);settings.iso=r.iso;saveSettings();updateSettingsUI();updateMeter();renderAll();}},
+    bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(!!act&&act.id===r.id),onclick:()=>{st.activeId=r.id;lset('h35n-active',r.id);settings.iso=r.iso;settings.filmId=r.filmId||null;saveSettings();updateSettingsUI();updateMeter();renderAll();}},
       el('span',{text:r.name}),el('span',{class:'ev',text:r.shots.length+'/'+r.frames})));
   });
-  bar.append(el('button',{class:'chip',type:'button',onclick:()=>{$('#newroll').hidden=false;$('#nr-name').focus();}},el('span',{text:'+ Nouvelle pellicule'})));
+  bar.append(el('button',{class:'chip',type:'button',onclick:openNewRoll},el('span',{text:'+ Nouvelle pellicule'})));
 }
 function renderHead(){
   const box=$('#roll-head'),r=activeRoll();
@@ -722,7 +965,7 @@ function renderHead(){
   if(!r){
     $('#shot-form').hidden=true;
     box.append(el('h2',{text:'Aucune pellicule chargée'}),el('p',{class:'muted small',text:'Charge ta pellicule pour compter les vues et noter la lumière de chacune. Une pellicule de 36 poses donne 72 vues en demi-format.'}),
-      el('button',{class:'btn primary',type:'button',onclick:()=>{$('#newroll').hidden=false;$('#nr-name').focus();}},'Charger une pellicule'));
+      el('button',{class:'btn primary',type:'button',onclick:openNewRoll},'Charger une pellicule'));
     return;
   }
   const n=r.shots.length;
@@ -731,6 +974,8 @@ function renderHead(){
     el('div',{class:'counter'},el('span',{class:'big',text:pad(n)}),el('span',{class:'mono muted',text:'/ '+pad(r.frames)+' vues · ISO '+r.iso})),
     (()=>{const s=el('div',{class:'strip','aria-hidden':'true'});for(let i=0;i<r.frames;i++)s.append(el('i',{class:i<n?'on':(i===n&&r.status==='cours'?'next':'')}));return s;})()
   );
+  const rf=filmById(r.filmId);
+  if(rf)box.append(el('details',null,el('summary',{text:'Fiche de la pellicule'}),filmCard(rf,r.iso)));
   const acts=el('div',{class:'btns'});
   if(r.status==='cours')acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'finie')},'Pellicule terminée'));
   if(r.status==='finie'){acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'developpee')},'Marquer développée'),el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'cours')},'Reprendre'));}
@@ -774,9 +1019,10 @@ $('#s-note').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 $('#nr-cancel').addEventListener('click',()=>{$('#newroll').hidden=true;});
 $('#nr-create').addEventListener('click',()=>{
   const poses=+$('#nr-poses').value,iso=+$('#nr-iso').value;
-  const r={kind:'roll',id:uid('r'),name:$('#nr-name').value.trim()||'Pellicule',iso,poses,frames:poses*2,status:'cours',created:Date.now(),shots:[]};
+  const f=filmById(lib.sel);
+  const r={kind:'roll',id:uid('r'),name:$('#nr-name').value.trim()||(f?f.name:'Pellicule'),filmId:f?f.id:null,iso,poses,frames:poses*2,status:'cours',created:Date.now(),shots:[]};
   st.activeId=r.id;lset('h35n-active',r.id);
-  settings.iso=iso;saveSettings();updateSettingsUI();
+  settings.iso=iso;settings.filmId=r.filmId;saveSettings();updateSettingsUI();
   $('#newroll').hidden=true;
   save(r);updateMeter();
 });
