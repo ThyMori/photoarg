@@ -86,6 +86,16 @@ header.top{display:flex;flex-direction:column;gap:6px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .stat{display:flex;flex-direction:column;gap:2px;min-width:0}
 .stat b{font-family:var(--f-mono);font-size:1.15rem;font-weight:500;font-variant-numeric:tabular-nums}
+.expo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;border-top:1px solid var(--line);padding-top:14px}
+.expo .cap{grid-column:1/-1;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ex{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ex .lbl{font-size:.78rem;color:var(--muted)}
+.ex b{font-family:var(--f-mono);font-size:1.6rem;line-height:1.15;font-weight:500;font-variant-numeric:tabular-nums}
+.ex b small{font-size:.8rem;font-weight:400;color:var(--muted)}
+.ex .desc{font-size:.9rem}
+.ex[data-c="ok"] b{color:var(--good)}
+.ex[data-c="warn"] b{color:var(--warn)}
+.ex[data-c="bad"] b{color:var(--bad)}
 .stat span{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 
 .gauge{position:relative;height:14px;margin:14px 0 2px}
@@ -176,9 +186,14 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         <div class="ticks" id="ticks" aria-hidden="true"></div>
       </div>
       <div class="stats">
-        <div class="stat"><b id="sv-1">—</b><span id="sl-1">Lumière (IL)</span></div>
+        <div class="stat"><b id="sv-1">—</b><span id="sl-1">Lumière (EV)</span></div>
         <div class="stat"><b id="sv-2">—</b><span id="sl-2">Idéal</span></div>
         <div class="stat"><b id="sv-3">—</b><span id="sl-3">Écart</span></div>
+      </div>
+      <div class="expo" id="expo" hidden>
+        <span class="cap">Si tu déclenches sans flash</span>
+        <div class="ex" id="ex-11"><span class="lbl">f/11 · position normale</span><b>—</b><span class="desc"></span></div>
+        <div class="ex" id="ex-8"><span class="lbl">f/8 · position flash, sans pile</span><b>—</b><span class="desc"></span></div>
       </div>
     </section>
 
@@ -203,9 +218,9 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
     <section class="card">
       <details>
         <summary>Étalonnage du téléphone</summary>
-        <p class="small muted">Un téléphone donne la lumière à environ ±1 IL sans étalonnage. Compare avec une appli de référence (Easy Light Meter, Pellica) sur la même scène : saisis son IL (EV), puis appuie sur Caler.</p>
+        <p class="small muted">Un téléphone donne la lumière à environ ±1 EV sans étalonnage. Compare avec une appli de référence (Easy Light Meter, Pellica) sur la même scène : saisis son EV, puis appuie sur Caler.</p>
         <div class="grid2" style="margin-top:10px">
-          <label class="field" for="cal-ref">IL de l’appli de référence
+          <label class="field" for="cal-ref">EV de l’appli de référence
             <input type="number" id="cal-ref" step="0.1" inputmode="decimal" placeholder="ex. 12">
           </label>
           <label class="field" for="cal-range">Écart <span class="mono" id="cal-read" style="color:var(--ink)"></span>
@@ -326,6 +341,25 @@ function fmtT(t){
   return fmt(t/60,1)+' min';
 }
 
+/* écart d'exposition en diaphragmes : négatif = sous-exposé, positif = surexposé */
+function expoInfo(d){
+  const sg=(d>=0?'+':'−')+fmt(Math.abs(d));
+  let txt,c;
+  if(d<-2){txt='très sous-exposé';c='bad';}
+  else if(d<-1){txt='sous-exposé';c='warn';}
+  else if(d<-0.5){txt='un peu sous-exposé';c='ok';}
+  else if(d<=0.5){txt='exposition juste';c='ok';}
+  else if(d<=1.5){txt='un peu surexposé';c='ok';}
+  else if(d<=3){txt='surexposé';c='warn';}
+  else{txt='très surexposé';c='bad';}
+  return {sg,txt,c};
+}
+const deltaFor=(ev,mode,iso)=>ev-(log2(N_NORMAL*N_NORMAL/SHUTTER)-log2(iso/100))+(mode==='n'?0:STOP8);
+function fillEx(id,d){
+  const e=expoInfo(d),box=$('#'+id);
+  box.dataset.c=e.c;box.querySelector('b').replaceChildren(e.sg,el('small',{text:' diaph'}));box.querySelector('.desc').textContent=e.txt;
+}
+
 /* ---------- état ---------- */
 const st={ev:null,evSet:false,bulb:false,activeId:lget('h35n-active',null),jTouched:false,lastMode:null,rawEV:null};
 let items=lget('h35n-items',{});
@@ -360,7 +394,7 @@ function buildTicks(){
 /* ---------- mesure ---------- */
 function updateSettingsUI(){
   $('#specs').replaceChildren(el('span',{text:'f/11 · f/8 en position flash'}),el('span',{text:'1/100 s'}),el('span',{text:'ISO '+settings.iso}));
-  $('#cal-range').value=String(settings.cal);$('#cal-read').textContent=(settings.cal>=0?'+':'−')+fmt(Math.abs(settings.cal))+' IL';
+  $('#cal-range').value=String(settings.cal);$('#cal-read').textContent=(settings.cal>=0?'+':'−')+fmt(Math.abs(settings.cal))+' EV';
   buildGauge();
 }
 const stat=(i,label,val)=>{$('#sl-'+i).textContent=label;$('#sv-'+i).textContent=val;};
@@ -368,14 +402,15 @@ function updateMeter(){
   const has=st.evSet&&st.ev!=null;
   const pill=$('#v-flash'),att=$('#s-attach'),lab=$('#s-attach-l');
   $('#gauge-box').hidden=st.bulb;
+  $('#expo').hidden=true;
   $('#mark').style.visibility=has?'visible':'hidden';
   if(!has){
     $('#verdict').dataset.v='wait';
     $('#v-word').textContent='En attente';
     $('#v-text').textContent=st.bulb?'Mesure la lumière pour connaître le temps de pose en mode bulb.':'Lance la mesure en direct, ou prends une photo, pour connaître la lumière.';
     pill.dataset.f='';pill.textContent=st.bulb?'Mode bulb':'Pas de mesure';
-    stat(1,'Lumière (IL)','—');
-    if(st.bulb){stat(2,'Pose f/11','—');stat(3,'Pose f/8','—');}else{stat(2,'Idéal',fmt(idealEV()));stat(3,'Écart','—');}
+    stat(1,'Lumière (EV)','—');
+    if(st.bulb){stat(2,'Pose f/11','—');stat(3,'Pose f/8','—');}else{stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));}
     att.disabled=true;att.checked=false;lab.textContent='Aucune mesure de lumière';
     return;
   }
@@ -388,8 +423,8 @@ function updateMeter(){
     if(t11>=4)txt+=' Longue pose : les couleurs peuvent dériver et la pellicule perd en sensibilité, prévois un peu plus long.';
     $('#v-text').textContent=txt;
     pill.dataset.f='';pill.textContent='Mode bulb · f/11';
-    stat(1,'Lumière (IL)',fmt(st.ev));stat(2,'Pose f/11',fmtT(t11));stat(3,'Pose f/8',fmtT(t8));
-    att.disabled=false;lab.textContent='Joindre la mesure : IL '+fmt(st.ev)+' · pose B '+fmtT(t11);
+    stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Pose f/11',fmtT(t11));stat(3,'Pose f/8',fmtT(t8));
+    att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · pose B '+fmtT(t11);
     return;
   }
   const v=verdict(st.ev);
@@ -397,9 +432,10 @@ function updateMeter(){
   $('#v-word').textContent=v.w;
   $('#v-text').textContent=v.t;
   pill.dataset.f=v.m;pill.textContent=v.pill;
-  stat(1,'Lumière (IL)',fmt(st.ev));stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Écart',(v.d>=0?'+':'−')+fmt(Math.abs(v.d)));
+  stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));
+  $('#expo').hidden=false;fillEx('ex-11',v.d);fillEx('ex-8',v.d+STOP8);
   $('#mark').style.left=pct(st.ev)+'%';
-  att.disabled=false;lab.textContent='Joindre la mesure : IL '+fmt(st.ev)+' · '+v.w;
+  att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · '+v.w;
 }
 function measured(ev){
   st.ev=ev;
@@ -417,12 +453,12 @@ $('#bulb-sw').addEventListener('click',()=>{
 });
 
 /* ---------- étalonnage ---------- */
-function showRaw(){$('#cal-raw').textContent=st.rawEV==null?'Aucune mesure de la caméra pour l’instant.':'Dernière mesure brute de la caméra : IL '+fmt(st.rawEV)+' (affichée : IL '+fmt(clamp(st.rawEV+settings.cal,2,16))+').';}
+function showRaw(){$('#cal-raw').textContent=st.rawEV==null?'Aucune mesure de la caméra pour l’instant.':'Dernière mesure brute de la caméra : EV '+fmt(st.rawEV)+' (affichée : EV '+fmt(clamp(st.rawEV+settings.cal,2,16))+').';}
 $('#cal-range').addEventListener('input',e=>{settings.cal=+e.target.value;saveSettings();updateSettingsUI();if(st.rawEV!=null)measured(clamp(st.rawEV+settings.cal,2,16),null);showRaw();});
 $('#cal-zero').addEventListener('click',()=>{settings.cal=0;saveSettings();updateSettingsUI();if(st.rawEV!=null)measured(clamp(st.rawEV,2,16),null);showRaw();});
 $('#cal-set').addEventListener('click',()=>{
   const ref=parseFloat($('#cal-ref').value.replace(',','.'));
-  if(st.rawEV==null||!isFinite(ref)){$('#cal-raw').textContent='Fais d’abord une mesure avec la caméra, puis saisis l’IL de l’appli de référence.';return;}
+  if(st.rawEV==null||!isFinite(ref)){$('#cal-raw').textContent='Fais d’abord une mesure avec la caméra, puis saisis l’EV de l’appli de référence.';return;}
   settings.cal=clamp(Math.round((ref-st.rawEV)*10)/10,-6,6);saveSettings();updateSettingsUI();
   measured(clamp(st.rawEV+settings.cal,2,16),null);showRaw();
 });
@@ -493,7 +529,7 @@ $('#photo').addEventListener('change',async e=>{
     stopLive();
     const raw=evFrom(ex.n,ex.t,ex.iso,await lumaOfBlob(f));
     report(raw);
-    msg.textContent=`Photo mesurée : IL ${fmt(raw)} (f/${fmt(ex.n)}, ${tfmt(ex.t)}, ISO ${ex.iso}) avant étalonnage.`;
+    msg.textContent=`Photo mesurée : EV ${fmt(raw)} (f/${fmt(ex.n)}, ${tfmt(ex.t)}, ISO ${ex.iso}) avant étalonnage.`;
   }catch(err){msg.textContent='Impossible de lire cette photo.';}
 });
 
@@ -604,7 +640,7 @@ async function shoot(){
     else{
       const raw=evFrom(ex.n,ex.t,ex.iso,await lumaOfBlob(blob));
       report(raw);
-      liveMsg(`Mesure : IL ${fmt(raw)} avant étalonnage (f/${fmt(ex.n)}, ${tfmt(ex.t)}, ISO ${ex.iso}).`);
+      liveMsg(`Mesure : EV ${fmt(raw)} avant étalonnage (f/${fmt(ex.n)}, ${tfmt(ex.t)}, ISO ${ex.iso}).`);
     }
   }catch(e){liveMsg('La caméra n’a pas pu prendre la photo.');}
   Live.busy=false;$('#shoot-btn').disabled=false;
@@ -715,8 +751,8 @@ function renderShots(){
   box.append(head);
   [...r.shots].reverse().forEach(s=>{
     const meta=el('div',{class:'meta'},el('span',{text:dt(s.t)}));
-    if(s.ev!=null)meta.append(el('span',{class:'tag',text:'IL '+fmt(s.ev)}));
     const md=s.mode||(s.flash?'fl':'n');
+    if(s.ev!=null){meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));const dd=deltaFor(s.ev,md,r.iso);meta.append(el('span',{class:'tag',text:(dd>=0?'+':'−')+fmt(Math.abs(dd))+' diaph'}));}
     if(md==='f8')meta.append(el('span',{class:'tag fl',text:'f/8 sans pile'}));
     if(md==='fl')meta.append(el('span',{class:'tag fl',text:'flash'}));
     if(s.bulb)meta.append(el('span',{class:'tag',text:'B '+fmtT(s.bulb)}));
