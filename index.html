@@ -201,7 +201,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v12 · 20/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v13 · 20/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -232,6 +232,22 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         <span class="cap">Si tu déclenches sans flash</span>
         <div class="ex" id="ex-11"><span class="lbl">f/11 · position normale</span><b>—</b><span class="desc"></span></div>
         <div class="ex" id="ex-8"><span class="lbl">f/8 · position flash, sans pile</span><b>—</b><span class="desc"></span></div>
+      </div>
+    </section>
+
+    <section class="card explore" id="explore">
+      <div class="row">
+        <h3>Explorer à la main</h3>
+        <button class="sw" id="ex-sw" type="button" role="switch" aria-checked="false"><span>Mode manuel</span><span class="track" aria-hidden="true"></span></button>
+      </div>
+      <div id="ex-panel" hidden>
+        <label class="field" for="ex-film">Pellicule à essayer
+          <select id="ex-film"></select>
+        </label>
+        <label class="field" for="ex-ev" style="margin-top:12px">Lumière : <span class="mono" id="ex-read" style="color:var(--ink)"></span>
+          <input type="range" id="ex-ev" min="2" max="16" step="0.1" value="12">
+        </label>
+        <p class="small muted" style="margin-top:8px">Déplace le curseur pour voir ce que donne chaque appareil avec cette pellicule. Ta pellicule chargée et tes mesures ne changent pas : désactive le mode manuel pour y revenir.</p>
       </div>
     </section>
 
@@ -403,7 +419,9 @@ const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 /* ---------- réglages ---------- */
 const settings=Object.assign({iso:400,cal:0,filmId:null,metering:'moyenne',al1N:1.8},lget('h35n-settings',{}));
-const saveSettings=()=>lset('h35n-settings',settings);
+const saveSettings=()=>lset('h35n-settings',EX.on?Object.assign({},settings,EX.real):settings);
+/* mode manuel (exploration) : pellicule et lumière choisies à la main, sans toucher aux réglages enregistrés */
+const EX={on:false,real:null,ev:12,film:null,saved:null};
 /* H35N : f/11 en position normale, f/8 en position flash (même sans pile), 1/100 s */
 const N_NORMAL=11,N_FLASH=8,SHUTTER=0.01;
 const STOP8=log2((N_NORMAL*N_NORMAL)/(N_FLASH*N_FLASH));
@@ -727,6 +745,7 @@ function updateMeter(){
   att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · '+v.w;
 }
 function measured(ev){
+  if(EX.on){EX.saved={ev,evSet:true};return;}
   st.ev=ev;
   const first=!st.evSet;st.evSet=true;
   if(first)$('#s-attach').checked=true;
@@ -1139,7 +1158,7 @@ function renderRolls(){
   const bar=$('#rolls-bar'),act=activeRoll();
   bar.replaceChildren();
   rolls().forEach(r=>{
-    bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(!!act&&act.id===r.id),onclick:()=>{st.activeId=r.id;lset('h35n-active',r.id);settings.iso=r.iso;settings.filmId=r.filmId||null;saveSettings();updateSettingsUI();updateMeter();renderAll();}},
+    bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(!!act&&act.id===r.id),onclick:()=>{if(EX.on)$('#ex-sw').click();st.activeId=r.id;lset('h35n-active',r.id);settings.iso=r.iso;settings.filmId=r.filmId||null;saveSettings();updateSettingsUI();updateMeter();renderAll();}},
       el('span',{text:r.name}),el('span',{class:'ev',text:r.shots.length+'/'+r.frames})));
   });
   bar.append(el('button',{class:'chip',type:'button',onclick:openNewRoll},el('span',{text:'+ Nouvelle pellicule'})));
@@ -1208,6 +1227,7 @@ $('#nr-create').addEventListener('click',()=>{
   const f=filmById(lib.sel);
   const r={kind:'roll',id:uid('r'),name:$('#nr-name').value.trim()||(f?f.name:'Pellicule'),filmId:f?f.id:null,iso,poses,frames:poses*2,status:'cours',created:Date.now(),shots:[]};
   st.activeId=r.id;lset('h35n-active',r.id);
+  if(EX.on)$('#ex-sw').click();
   settings.iso=iso;settings.filmId=r.filmId;saveSettings();updateSettingsUI();
   $('#newroll').hidden=true;
   save(r);updateMeter();
@@ -1260,6 +1280,39 @@ function renderAll(){renderRolls();renderHead();renderShots();renderJournal();}
 
 /* ---------- démarrage ---------- */
 if(items===null||typeof items!=='object')items={};
+(function(){
+  const sel=$('#ex-film');
+  for(const t of Object.keys(FTYPES)){
+    const g=el('optgroup',{label:FTYPES[t]});
+    FILMS.filter(f=>f.type===t).forEach(f=>g.append(el('option',{value:f.id,text:f.name+' · ISO '+f.iso})));
+    sel.append(g);
+  }
+  const apply=()=>{
+    const f=filmById(EX.film);settings.filmId=f.id;settings.iso=f.iso;
+    st.ev=EX.ev;st.evSet=true;
+    $('#ex-read').textContent='EV '+fmt(EX.ev)+' · '+lightDesc(EX.ev);
+    updateSettingsUI();updateMeter();
+  };
+  $('#ex-sw').addEventListener('click',()=>{
+    EX.on=!EX.on;
+    $('#ex-sw').setAttribute('aria-checked',String(EX.on));
+    $('#ex-panel').hidden=!EX.on;
+    if(EX.on){
+      EX.real={iso:settings.iso,filmId:settings.filmId};
+      EX.saved={ev:st.ev,evSet:st.evSet};
+      EX.film=EX.film||settings.filmId||'kodak-gold-200';
+      if(st.evSet&&st.ev!=null)EX.ev=st.ev;
+      sel.value=EX.film;$('#ex-ev').value=String(EX.ev);
+      apply();
+    }else{
+      Object.assign(settings,EX.real);EX.real=null;
+      st.ev=EX.saved.ev;st.evSet=EX.saved.evSet;
+      updateSettingsUI();updateMeter();
+    }
+  });
+  sel.addEventListener('change',()=>{EX.film=sel.value;apply();});
+  $('#ex-ev').addEventListener('input',e=>{EX.ev=+e.target.value;apply();});
+})();
 $('#al1-n').value=String(settings.al1N);$('#al1-n').addEventListener('change',e=>{settings.al1N=+e.target.value;saveSettings();buildGauge();});
 buildTicks();updateSettingsUI();updateMeter();renderAll();setSync();showRaw();
 showTab(location.hash.slice(1));
