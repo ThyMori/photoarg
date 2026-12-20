@@ -201,7 +201,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v11 · 20/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v12 · 20/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -622,17 +622,20 @@ const STOPS=[1.2,1.4,1.8,2,2.8,4,5.6,8,11,16,22];
 const near=(arr,x)=>arr.reduce((p,c)=>Math.abs(log2(c/x))<Math.abs(log2(p/x))?c:p);
 const fN=N=>'f/'+fmt(N,1).replace(/,0$/,'');
 const speed=(N,camEV)=>fmtT(near(SPEEDS,N*N/Math.pow(2,camEV)));
+/* Prima Twin (Sure Shot Tele Max) : ouverture N, vitesse mini avec flash auto 1/tMin, f/Nmax à 1/tMax, flash NG 10,7 */
+function primaZones(N,tMin,Nmax,tMax){
+  const o=log2(settings.iso/100),[lu,lo,lmax]=curLat();
+  const fl=log2(N*N*tMin)-o, top=log2(Nmax*Nmax*tMax)-o;
+  const reach=10.7*Math.sqrt(settings.iso/100)/N;
+  return [[-9,fl,'flash','Flash auto · sujet à < '+fmtM(reach)+' m'],[fl,top+lo,'good','Sans flash'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
+}
 const CAMS=[
   {id:'h35n',name:'Kodak H35N',zones(){
     const I=idealEV(),[lu,lo,lmax]=curLat();
     return [[-9,I-3,'flash','Flash + pile, sujet proche'],[I-3,I-2,'mix','f/8, ou flash + pile'],[I-2,I-lu,'warn','Position flash · f/8'],[I-lu,I+lo,'good','Normal · f/11'],[I+lo,I+lmax,'warn','Un peu trop de lumière'],[I+lmax,30,'bad','Trop de lumière']];
   }},
-  {id:'prima',name:'Canon Prima Twin',zones(){
-    const o=log2(settings.iso/100),[lu,lo,lmax]=curLat();
-    const fl=log2(3.5*3.5*60)-o, z70=log2(36*100)-o, top=log2(22*22*250)-o;
-    const reach=10.7*Math.sqrt(settings.iso/100)/3.5;
-    return [[-9,fl,'flash','Flash auto · sujet à < '+fmtM(reach)+' m'],[fl,z70,'mid','Reste en 38 mm'],[z70,top+lo,'good','38 ou 70 mm'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
-  }},
+  {id:'prima38',name:'Prima Twin · 38 mm',zones(){return primaZones(3.5,60,22,250);}},
+  {id:'prima70',name:'Prima Twin · 70 mm',zones(){return primaZones(6,100,24,200);}},
   {id:'al1',name:'Canon AL-1',zones(){
     const o=log2(settings.iso/100),[lu,lo,lmax]=curLat(),N=settings.al1N||1.8;
     const floor=Math.max(1+2*log2(N/1.4),log2(N*N/2))-o, hand=log2(N*N*30)-o, top=18-o;
@@ -658,7 +661,7 @@ function buildGauge(){
       el('div',{class:'cmp-h'},el('span',{class:'cmp-n',text:c.name}),el('span',{class:'cmp-s'})),
       el('div',{class:'gauge'},bar,el('div',{class:'mark'}))));
   }
-  $('#cmp-note').textContent='Même pellicule pour les trois (ISO '+settings.iso+'). AL-1 calculé avec un objectif à f/'+fmt(settings.al1N||1.8,1).replace(/,0$/,'')+'.';
+  $('#cmp-note').textContent='Même pellicule partout (ISO '+settings.iso+'). AL-1 calculé avec un objectif à f/'+fmt(settings.al1N||1.8,1).replace(/,0$/,'')+'.';
   if(st.evSet)updateMeter();
 }
 function updateCmp(has){
