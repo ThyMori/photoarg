@@ -103,6 +103,18 @@ header.top{display:flex;flex-direction:column;gap:6px}
 .bar{height:100%;border-radius:4px}
 .mark{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--ink);border-radius:2px;outline:2px solid var(--surface);transition:left .25s ease}
 .ticks{position:relative;height:18px}
+.cmp{display:flex;flex-direction:column;gap:0}
+.cmp+.cmp{margin-top:6px}
+.cmp-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.82rem}
+.cmp-n{font-weight:600;white-space:nowrap}
+.cmp-s{font-family:var(--f-mono);font-size:.74rem;color:var(--muted);text-align:right}
+.cmp-s[data-c="good"]{color:var(--good)}.cmp-s[data-c="warn"],.cmp-s[data-c="mid"]{color:var(--warn)}
+.cmp-s[data-c="bad"]{color:var(--bad)}.cmp-s[data-c="flash"]{color:var(--flash)}
+.cmp .gauge{margin:6px 0 4px}
+.cmp-note{font-size:.78rem;color:var(--muted);margin-top:4px}
+.cams{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.cams h4{margin:0 0 2px;font-size:.95rem}
+.cams ul{margin:0;padding-left:1.1em;font-size:.88rem;display:flex;flex-direction:column;gap:2px}
 .ticks span{position:absolute;transform:translateX(-50%);font-family:var(--f-mono);font-size:.7rem;color:var(--muted)}
 
 .chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -189,7 +201,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v10 · 19/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v11 · 20/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -207,8 +219,9 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
       </div>
       <p id="v-text"></p>
       <div id="gauge-box">
-        <div class="gauge"><div class="bar" id="bar"></div><div class="mark" id="mark"></div></div>
+        <div id="cmp"></div>
         <div class="ticks" id="ticks" aria-hidden="true"></div>
+        <p class="cmp-note" id="cmp-note"></p>
       </div>
       <div class="stats">
         <div class="stat"><b id="sv-1">—</b><span id="sl-1">Lumière (EV)</span></div>
@@ -237,6 +250,29 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         <button class="btn" id="shoot-btn" type="button" hidden>Mesurer</button>
       </div>
       <label class="check" for="cont" id="cont-l" hidden><input type="checkbox" id="cont"> Mesure continue, toutes les 3 s</label>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary>Les trois appareils</summary>
+        <div class="cams">
+          <div><h4>Kodak Ektar H35N</h4><ul>
+            <li>Demi-format, 22 mm f/11, 1/100 s fixe.</li>
+            <li>Position flash : f/8, avec ou sans pile ; flash utile jusqu’à 1 à 2 m.</li>
+            <li>Le plus simple, mais demande beaucoup de lumière.</li></ul></div>
+          <div><h4>Canon Prima Twin</h4><ul>
+            <li>Compact autofocus, 38 mm f/3,5 ou 70 mm f/6, ISO lu sur la cartouche (25 à 3200).</li>
+            <li>Exposition auto : 1/60 à 1/250 s en 38 mm, 1/100 à 1/200 s en 70 mm (jusqu’à 1/8 s flash coupé).</li>
+            <li>Flash auto quand la lumière baisse ; le soir ou en intérieur, reste en 38 mm.</li></ul></div>
+          <div><h4>Canon AL-1</h4><ul>
+            <li>Reflex 24×36, priorité ouverture : tu choisis le diaphragme, il règle la vitesse de 2 s à 1/1000 s.</li>
+            <li>Mesure de EV 1 à 18 (ISO 100, f/1,4). Pas de flash intégré (griffe pour un flash Canon).</li>
+            <li>Le plus polyvalent, à condition d’être stable en dessous de 1/30 s.</li></ul></div>
+          <label class="field" for="al1-n">Ouverture max de l’objectif de l’AL-1
+            <select id="al1-n"><option value="1.2">f/1,2</option><option value="1.4">f/1,4</option><option value="1.8">f/1,8 (FD 50 mm)</option><option value="2">f/2</option><option value="2.8">f/2,8</option><option value="3.5">f/3,5 (zoom)</option></select>
+          </label>
+        </div>
+      </details>
     </section>
 
     <section class="card">
@@ -366,7 +402,7 @@ const lget=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 /* ---------- réglages ---------- */
-const settings=Object.assign({iso:400,cal:0,filmId:null,metering:'moyenne'},lget('h35n-settings',{}));
+const settings=Object.assign({iso:400,cal:0,filmId:null,metering:'moyenne',al1N:1.8},lget('h35n-settings',{}));
 const saveSettings=()=>lset('h35n-settings',settings);
 /* H35N : f/11 en position normale, f/8 en position flash (même sans pile), 1/100 s */
 const N_NORMAL=11,N_FLASH=8,SHUTTER=0.01;
@@ -575,13 +611,66 @@ function verdict(ev){
   return r;
 }
 
-/* ---------- jauge ---------- */
+/* ---------- jauge : les trois appareils sur la même frise ----------
+   Échelle en EV à ISO 100 (lumière de la scène). Chaque appareil : zones [début, fin, couleur, libellé].
+   Même pellicule (ISO et latitude) pour les trois. */
 const pct=ev=>(clamp(ev,2,16)-2)/14*100;
+const ZC={flash:'var(--flash)',mix:'color-mix(in srgb,var(--flash) 55%,var(--warn))',warn:'var(--warn)',mid:'color-mix(in srgb,var(--good) 55%,var(--warn))',good:'var(--good)',bad:'var(--bad)'};
+const fmtM=m=>fmt(Math.round(m*2)/2,1).replace(/,0$/,'');
+const SPEEDS=[2,1,1/2,1/4,1/8,1/15,1/30,1/60,1/125,1/250,1/500,1/1000];
+const STOPS=[1.2,1.4,1.8,2,2.8,4,5.6,8,11,16,22];
+const near=(arr,x)=>arr.reduce((p,c)=>Math.abs(log2(c/x))<Math.abs(log2(p/x))?c:p);
+const fN=N=>'f/'+fmt(N,1).replace(/,0$/,'');
+const speed=(N,camEV)=>fmtT(near(SPEEDS,N*N/Math.pow(2,camEV)));
+const CAMS=[
+  {id:'h35n',name:'Kodak H35N',zones(){
+    const I=idealEV(),[lu,lo,lmax]=curLat();
+    return [[-9,I-3,'flash','Flash + pile, sujet proche'],[I-3,I-2,'mix','f/8, ou flash + pile'],[I-2,I-lu,'warn','Position flash · f/8'],[I-lu,I+lo,'good','Normal · f/11'],[I+lo,I+lmax,'warn','Un peu trop de lumière'],[I+lmax,30,'bad','Trop de lumière']];
+  }},
+  {id:'prima',name:'Canon Prima Twin',zones(){
+    const o=log2(settings.iso/100),[lu,lo,lmax]=curLat();
+    const fl=log2(3.5*3.5*60)-o, z70=log2(36*100)-o, top=log2(22*22*250)-o;
+    const reach=10.7*Math.sqrt(settings.iso/100)/3.5;
+    return [[-9,fl,'flash','Flash auto · sujet à < '+fmtM(reach)+' m'],[fl,z70,'mid','Reste en 38 mm'],[z70,top+lo,'good','38 ou 70 mm'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
+  }},
+  {id:'al1',name:'Canon AL-1',zones(){
+    const o=log2(settings.iso/100),[lu,lo,lmax]=curLat(),N=settings.al1N||1.8;
+    const floor=Math.max(1+2*log2(N/1.4),log2(N*N/2))-o, hand=log2(N*N*30)-o, top=18-o;
+    return [[-9,floor,'bad','Hors mesure · pose B'],[floor,hand,'warn','Trépied · pose lente'],[hand,top+lo,'good','Main levée'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
+  },label(ev,z){
+    const N=settings.al1N||1.8,c=ev+log2(settings.iso/100),t8=64/Math.pow(2,c);
+    if(z[2]==='good'){
+      if(t8>1/30&&N<8)return 'Main levée · '+fN(N)+' à '+speed(N,c);
+      if(t8>=1/500)return 'Main levée · f/8 à '+speed(8,c);
+      const n=Math.min(22,near(STOPS,Math.sqrt(Math.pow(2,c)/500)));return 'Main levée · '+fN(n)+' à '+speed(n,c);
+    }
+    if(z[2]==='warn'&&z[3].startsWith('Trépied'))return 'Trépied · '+fN(N)+' à '+speed(N,c);
+    return z[3];
+  }}
+];
+const zoneAt=(zs,ev)=>zs.find(([a,b])=>ev>=a&&ev<b)||zs[zs.length-1];
 function buildGauge(){
-  const I=idealEV();
-  const [lu,lo,lmax]=curLat();
-  const z=[[2,I-3,'var(--flash)'],[I-3,I-2,'color-mix(in srgb,var(--flash) 55%,var(--warn))'],[I-2,I-lu,'var(--warn)'],[I-lu,I+lo,'var(--good)'],[I+lo,I+lmax,'var(--warn)'],[I+lmax,16,'var(--bad)']];
-  $('#bar').style.background='linear-gradient(90deg,'+z.map(([a,b,c])=>{const col=`color-mix(in srgb,${c} 72%,var(--bg))`;return `${col} ${pct(a)}%,${col} ${pct(b)}%`;}).join(',')+')';
+  const box=$('#cmp');box.replaceChildren();
+  for(const c of CAMS){
+    const bar=el('div',{class:'bar'});
+    bar.style.background='linear-gradient(90deg,'+c.zones().map(([a,b,k])=>{const col=`color-mix(in srgb,${ZC[k]} 72%,var(--bg))`;return `${col} ${pct(a)}%,${col} ${pct(b)}%`;}).join(',')+')';
+    box.append(el('div',{class:'cmp','data-cam':c.id},
+      el('div',{class:'cmp-h'},el('span',{class:'cmp-n',text:c.name}),el('span',{class:'cmp-s'})),
+      el('div',{class:'gauge'},bar,el('div',{class:'mark'}))));
+  }
+  $('#cmp-note').textContent='Même pellicule pour les trois (ISO '+settings.iso+'). AL-1 calculé avec un objectif à f/'+fmt(settings.al1N||1.8,1).replace(/,0$/,'')+'.';
+  if(st.evSet)updateMeter();
+}
+function updateCmp(has){
+  for(const c of CAMS){
+    const row=$('[data-cam="'+c.id+'"]'),m=row.querySelector('.mark'),s=row.querySelector('.cmp-s');
+    m.style.visibility=has?'visible':'hidden';
+    if(!has){s.textContent='';s.dataset.c='';continue;}
+    m.style.left=pct(st.ev)+'%';
+    const z=zoneAt(c.zones(),st.ev);
+    s.dataset.c=z[2]==='mix'?'flash':z[2];
+    s.textContent=c.label?c.label(st.ev,z):z[3];
+  }
 }
 function buildTicks(){
   const t=$('#ticks');
@@ -601,7 +690,7 @@ function updateMeter(){
   const pill=$('#v-flash'),att=$('#s-attach'),lab=$('#s-attach-l');
   $('#gauge-box').hidden=st.bulb;
   $('#expo').hidden=true;
-  $('#mark').style.visibility=has?'visible':'hidden';
+  updateCmp(has&&!st.bulb);
   if(!has){
     $('#verdict').dataset.v='wait';
     $('#v-word').textContent='En attente';
@@ -632,7 +721,6 @@ function updateMeter(){
   pill.dataset.f=v.m;pill.textContent=v.pill;
   stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));
   $('#expo').hidden=false;fillEx('ex-11',v.d);fillEx('ex-8',v.d+STOP8);
-  $('#mark').style.left=pct(st.ev)+'%';
   att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · '+v.w;
 }
 function measured(ev){
@@ -1169,6 +1257,7 @@ function renderAll(){renderRolls();renderHead();renderShots();renderJournal();}
 
 /* ---------- démarrage ---------- */
 if(items===null||typeof items!=='object')items={};
+$('#al1-n').value=String(settings.al1N);$('#al1-n').addEventListener('change',e=>{settings.al1N=+e.target.value;saveSettings();buildGauge();});
 buildTicks();updateSettingsUI();updateMeter();renderAll();setSync();showRaw();
 showTab(location.hash.slice(1));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
