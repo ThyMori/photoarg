@@ -144,9 +144,14 @@ textarea{min-height:110px;resize:vertical}
 details summary{cursor:pointer;font-weight:500;min-height:32px;display:flex;align-items:center}
 details[open] summary{margin-bottom:10px}
 
-.cam{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:240px;width:100%}
+.cam{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:200px;width:100%}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
 .cam[data-m="moyenne"] .reticle{opacity:.45;border-style:dashed}
+.cam{cursor:pointer}
+.cam .cam-off{position:absolute;inset:0;display:none;place-items:center;color:#bbb;font-size:.9rem}
+.cam[data-off] .cam-off{display:grid}
+.live{display:flex;flex-direction:column;gap:10px}
+.btn.big{min-height:64px;font-size:1.3rem;width:100%}
 .cam .reticle{position:absolute;left:50%;top:50%;width:34%;transition:opacity .2s;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 
 .rolls{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
@@ -201,7 +206,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v13 · 20/12/2026</span></span>
+    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v14 · 21/12/2026</span></span>
     <div class="titlerow">
       <h1>Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -212,6 +217,13 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 
   <!-- MESURE -->
   <main id="v-mesure" class="wrap" style="gap:16px">
+    <section class="card live" id="live-card">
+      <div class="cam" id="cam-box" data-m="moyenne" data-off role="button" tabindex="0" aria-label="Toucher l’aperçu pour mesurer"><video id="cam" playsinline muted autoplay></video><div class="reticle" aria-hidden="true"></div><span class="cam-off" id="cam-off">Caméra éteinte</span></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="look" color-interpolation-filters="linearRGB"><feComponentTransfer><feFuncR id="look-r" type="linear" slope="1"/><feFuncG id="look-g" type="linear" slope="1"/><feFuncB id="look-b" type="linear" slope="1"/></feComponentTransfer></filter></svg>
+      <button class="btn primary big" id="shoot-btn" type="button">Mesurer</button>
+      <p class="small" id="live-msg" aria-live="polite"></p>
+    </section>
+
     <section class="card verdict" id="verdict" data-v="ideal" aria-live="polite">
       <div class="row">
         <span class="word" id="v-word">En attente</span>
@@ -235,6 +247,17 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
       </div>
     </section>
 
+    <section class="card live">
+      <h3>Réglages de la mesure</h3>
+      <div class="chips" id="mm" role="group" aria-label="Mode de mesure">
+        <button type="button" class="chip" data-m="moyenne" aria-pressed="true">Moyenne<span class="ev">toute l’image</span></button>
+        <button type="button" class="chip" data-m="spot" aria-pressed="false">Spot<span class="ev">le cercle</span></button>
+      </div>
+      <label class="check" for="cont" id="cont-l" hidden><input type="checkbox" id="cont"> Mesure continue, toutes les 3 s</label>
+      <label class="check" for="film-look" id="film-look-l" hidden><input type="checkbox" id="film-look"> Aperçu aux couleurs de la pellicule</label>
+      <div class="btns"><button class="btn small" id="live-btn" type="button">Éteindre la caméra</button></div>
+    </section>
+
     <section class="card explore" id="explore">
       <div class="row">
         <h3>Explorer à la main</h3>
@@ -249,23 +272,6 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         </label>
         <p class="small muted" style="margin-top:8px">Déplace le curseur pour voir ce que donne chaque appareil avec cette pellicule. Ta pellicule chargée et tes mesures ne changent pas : désactive le mode manuel pour y revenir.</p>
       </div>
-    </section>
-
-    <section class="card">
-      <h3>Mesure en direct</h3>
-      <div class="chips" id="mm" role="group" aria-label="Mode de mesure" style="margin-bottom:10px">
-        <button type="button" class="chip" data-m="moyenne" aria-pressed="true">Moyenne<span class="ev">toute l’image</span></button>
-        <button type="button" class="chip" data-m="spot" aria-pressed="false">Spot<span class="ev">le cercle</span></button>
-      </div>
-      <div class="cam" id="cam-box" data-m="moyenne" hidden><video id="cam" playsinline muted autoplay></video><div class="reticle" aria-hidden="true"></div></div>
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="look" color-interpolation-filters="linearRGB"><feComponentTransfer><feFuncR id="look-r" type="linear" slope="1"/><feFuncG id="look-g" type="linear" slope="1"/><feFuncB id="look-b" type="linear" slope="1"/></feComponentTransfer></filter></svg>
-      <label class="check" for="film-look" id="film-look-l" hidden><input type="checkbox" id="film-look"> Aperçu aux couleurs de la pellicule</label>
-      <p class="small" id="live-msg" aria-live="polite"></p>
-      <div class="btns">
-        <button class="btn primary" id="live-btn" type="button">Lancer la mesure</button>
-        <button class="btn" id="shoot-btn" type="button" hidden>Mesurer</button>
-      </div>
-      <label class="check" for="cont" id="cont-l" hidden><input type="checkbox" id="cont"> Mesure continue, toutes les 3 s</label>
     </section>
 
     <section class="card">
@@ -870,8 +876,13 @@ function setMetering(m){
 document.querySelectorAll('#mm .chip').forEach(b=>b.addEventListener('click',()=>setMetering(b.dataset.m)));
 setMetering(settings.metering);
 
-async function startLive(){
-  if(Live.on)return;
+function startLive(){
+  if(Live.on)return Promise.resolve();
+  if(!Live.starting)Live.starting=openLive().finally(()=>{Live.starting=null;});
+  return Live.starting;
+}
+async function openLive(){
+  Live.userOff=false;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){liveMsg('La caméra n’est pas disponible ici. Utilise la photo de secours.');return;}
   liveMsg('Ouverture de la caméra…');
   try{
@@ -884,17 +895,17 @@ async function startLive(){
   Live.track=Live.stream.getVideoTracks()[0];
   cam.srcObject=Live.stream;
   try{await cam.play();}catch(e){}
-  $('#cam-box').hidden=false;
+  delete $('#cam-box').dataset.off;
   $('#film-look').checked=settings.filmLook;$('#film-look-l').hidden=false;
   Look.g=null;clearInterval(Look.timer);Look.timer=setInterval(lookStep,300);
-  $('#live-btn').textContent='Arrêter';$('#live-btn').classList.remove('primary');
+  $('#live-btn').textContent='Éteindre la caméra';
 
   let caps={};try{caps=(Live.track.getCapabilities&&Live.track.getCapabilities())||{};}catch(e){}
   Live.caps=caps;Live.wbK=undefined;
   await syncWB();
   const canManual=caps.exposureMode&&caps.exposureMode.includes&&caps.exposureMode.includes('manual')&&caps.exposureTime&&caps.iso;
   if(canManual&&await setupManual()){
-    Live.mode='manual';
+    Live.mode='manual';$('#shoot-btn').hidden=true;
     liveMsg('Mode continu et silencieux : l’appli règle elle-même l’exposition de la caméra.'+wbNote());
     Live.timer=setInterval(tickManual,350);
     return;
@@ -903,7 +914,7 @@ async function startLive(){
     try{Live.ic=new ImageCapture(Live.track);Live.pc=await Live.ic.getPhotoCapabilities();}catch(e){Live.pc=null;}
     Live.mode='photo';
     $('#shoot-btn').hidden=false;$('#cont-l').hidden=false;
-    liveMsg('Cadre la scène, puis appuie sur Mesurer. Chaque mesure prend une photo (un déclic peut se faire entendre).'+wbNote());
+    liveMsg('Prêt : appuie sur Mesurer ou touche l’aperçu (un déclic peut se faire entendre).'+wbNote());
     return;
   }
   Live.mode=null;
@@ -916,11 +927,20 @@ function stopLive(keepMsg){
   Live.stream=null;Live.track=null;Live.on=false;Live.mode=null;Live.ic=null;
   cam.srcObject=null;
   clearInterval(Look.timer);Look.timer=0;Look.g=null;cam.style.filter='';$('#film-look-l').hidden=true;
-  $('#cam-box').hidden=true;$('#shoot-btn').hidden=true;$('#cont-l').hidden=true;$('#cont').checked=false;
-  $('#live-btn').textContent='Lancer la mesure';$('#live-btn').classList.add('primary');
+  $('#cam-box').dataset.off='';$('#shoot-btn').hidden=false;$('#cont-l').hidden=true;$('#cont').checked=false;
+  $('#live-btn').textContent='Allumer la caméra';
   if(!keepMsg)liveMsg(idleMsg());
 }
-$('#live-btn').addEventListener('click',()=>{Live.on?stopLive():startLive();});
+$('#live-btn').addEventListener('click',()=>{if(Live.on){stopLive();Live.userOff=true;}else startLive();});
+/* un seul geste : Mesurer (ou toucher l'aperçu) allume la caméra si besoin, puis mesure */
+async function measureNow(){
+  if(!Live.on)await startLive();
+  if(Live.on&&Live.mode==='photo'&&await shoot()){
+    const v=$('#verdict').getBoundingClientRect();
+    if(v.top>innerHeight-120)$('#verdict').scrollIntoView({block:'start',behavior:'smooth'});
+  }
+}
+const autoLive=()=>{if(!Live.userOff&&!document.hidden&&!$('#v-mesure').hidden)startLive();};
 
 /* aperçu « naturel » : comme l'appareil photo du téléphone, on corrige à l'affichage
    la dominante (méthode du gris moyen) et on éclaircit l'image. Seul l'affichage change :
@@ -1019,7 +1039,7 @@ async function tickManual(){
 
 /* mode photo : une mesure à chaque appui, avec les données EXIF de la photo */
 async function shoot(){
-  if(!Live.on||Live.mode!=='photo'||Live.busy)return;
+  if(!Live.on||Live.mode!=='photo'||Live.busy)return false;let ok=false;
   Live.busy=true;$('#shoot-btn').disabled=true;
   await syncWB();
   try{
@@ -1032,18 +1052,21 @@ async function shoot(){
     if(!ex||!ex.n||!ex.t||!ex.iso){liveMsg('La photo ne contient pas ses données d’exposition. Utilise la photo de secours.');}
     else{
       const raw=evFrom(ex.n,ex.t,ex.iso,await lumaOfBlob(blob));
-      report(raw);
+      report(raw);ok=true;
       liveMsg(`Mesure : EV ${fmt(raw)} avant étalonnage (f/${fmt(ex.n)}, ${tfmt(ex.t)}, ISO ${ex.iso}).`);
     }
   }catch(e){liveMsg('La caméra n’a pas pu prendre la photo.');}
   Live.busy=false;$('#shoot-btn').disabled=false;
+  return ok;
 }
-$('#shoot-btn').addEventListener('click',shoot);
+$('#shoot-btn').addEventListener('click',measureNow);
+$('#cam-box').addEventListener('click',measureNow);
+$('#cam-box').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();measureNow();}});
 $('#cont').addEventListener('change',e=>{
   clearInterval(Live.timer);Live.timer=0;
   if(e.target.checked){shoot();Live.timer=setInterval(shoot,3000);}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&Live.on)stopLive();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(Live.on)stopLive(true);}else autoLive();});
 
 /* ---------- stockage (local) ---------- */
 const lastExport=()=>lget('h35n-lastexport',null);
@@ -1268,6 +1291,7 @@ function showTab(name){
     $('#v-'+t).hidden=t!==name;
     $('#t-'+t).setAttribute('aria-selected',String(t===name));
   });
+  if(name==='mesure')autoLive();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
   const t=b.dataset.tab;showTab(t);
