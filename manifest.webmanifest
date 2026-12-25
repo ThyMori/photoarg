@@ -1,7 +1,7 @@
 {
   "name": "Carnet H35N",
   "short_name": "H35N",
-  "description": "Posemètre, carnet de pellicule et journal photo pour le Kodak Ektar H35N.",
+  "description": "Posemètre, carnets de pellicule et journal photo pour le Kodak Ektar H35N, le Canon AL-1 et le Canon Prima Twin.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

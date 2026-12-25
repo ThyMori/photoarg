@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Carnet H35N</title>
-<meta name="description" content="Posemètre, carnet de pellicule et journal photo pour le Kodak Ektar H35N.">
+<meta name="description" content="Posemètre, carnets de pellicule et journal photo pour le Kodak Ektar H35N, le Canon AL-1 et le Canon Prima Twin.">
 <meta name="theme-color" content="#E8E9E4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101315" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -154,6 +154,19 @@ details[open] summary{margin-bottom:10px}
 .btn.big{min-height:64px;font-size:1.3rem;width:100%}
 .cam .reticle{position:absolute;left:50%;top:50%;width:34%;transition:opacity .2s;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
 
+.camsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+.camsel .chip{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:8px 10px;min-height:56px;font-weight:600;font-size:.95rem;background:var(--surface)}
+.camsel .chip .ev{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:400;font-size:.72rem}
+.strip i.skip{background:repeating-linear-gradient(135deg,var(--accent) 0 2px,transparent 2px 5px);outline:1px solid var(--line);outline-offset:-1px}
+.stepper{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}
+.stepper input{text-align:center;font-family:var(--f-mono);font-size:1.3rem}
+.panel{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.item.skipped .n{color:var(--muted)}
+.item.skipped details{grid-column:2}
+.item.skipped .n{grid-row:span 1}
+.arch{display:flex;flex-direction:column;gap:8px}
+.arch .chip .nm{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.arch .chip .nm small{color:var(--muted);font-size:.78rem}
 .rolls{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
 .rolls .chip{flex:0 0 auto;min-height:44px}
 .counter{display:flex;align-items:baseline;gap:8px}
@@ -206,11 +219,12 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow">Kodak Ektar H35N · demi-format · <span class="ver" title="Version de l'appli">v14 · 21/12/2026</span></span>
+    <span class="eyebrow"><span id="cam-full">Kodak Ektar H35N · demi-format</span> · <span class="ver" title="Version de l'appli">v15 · 25/12/2026</span></span>
     <div class="titlerow">
-      <h1>Carnet H35N</h1>
+      <h1 id="cam-title">Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
     </div>
+    <div class="camsel" id="camsel" role="group" aria-label="Appareil utilisé"></div>
     <div class="specs" id="specs"></div>
     <span class="sync" id="sync"></span>
   </header>
@@ -330,7 +344,8 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
     <div class="rolls" id="rolls-bar"></div>
 
     <section class="card" id="newroll" hidden>
-      <h3>Nouvelle pellicule</h3>
+      <h3 id="nr-title">Nouvelle pellicule</h3>
+      <p class="tip" id="nr-warn" hidden></p>
       <p class="small muted">Choisis ta pellicule dans la bibliothèque : l’appli règle l’ISO et adapte ses conseils à sa tolérance d’exposition.</p>
       <div class="filters" id="lib-filters" role="group" aria-label="Type de pellicule"></div>
       <label class="field" for="lib-q">Rechercher
@@ -346,7 +361,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
           <select id="nr-iso"><option>25</option><option>50</option><option>80</option><option>100</option><option>125</option><option>160</option><option>200</option><option>320</option><option selected>400</option><option>800</option><option>1600</option><option>3200</option></select>
         </label>
         <label class="field" for="nr-poses">Poses
-          <select id="nr-poses"><option value="24">24 poses · 48 vues</option><option value="36" selected>36 poses · 72 vues</option></select>
+          <select id="nr-poses"><option value="24">24 poses</option><option value="36" selected>36 poses</option></select>
         </label>
       </div>
       <div class="btns"><button class="btn primary" id="nr-create" type="button">Charger la pellicule</button><button class="btn" id="nr-cancel" type="button">Annuler</button></div>
@@ -360,14 +375,23 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
         <input type="text" id="s-note" placeholder="Facultatif" autocomplete="off" enterkeyhint="done">
       </label>
       <label class="check" for="s-attach"><input type="checkbox" id="s-attach" disabled> <span id="s-attach-l">Aucune mesure de lumière</span></label>
-      <label class="check" for="s-star"><input type="checkbox" id="s-star"> <span>Filtre étoile ★ <span class="muted small">(aucune correction d’exposition)</span></span></label>
-      <label class="field" for="s-mode">Réglage utilisé
-        <select id="s-mode"><option value="n">Normal · f/11</option><option value="f8">Flash sans pile · f/8</option><option value="fl">Flash avec pile · f/8</option></select>
+      <label class="check" for="s-star" id="s-star-l"><input type="checkbox" id="s-star"> <span>Filtre étoile ★ <span class="muted small">(aucune correction d’exposition)</span></span></label>
+      <label class="field" for="s-mode"><span id="s-mode-l">Réglage utilisé</span>
+        <select id="s-mode"></select>
       </label>
       <button class="btn primary" id="s-add" type="button">Vue suivante</button>
+      <button class="btn small" id="sk-open" type="button" aria-expanded="false" aria-controls="sk-panel">Sauter des vues non notées</button>
+      <div class="panel" id="sk-panel" hidden>
+        <label class="field" for="sk-n">Numéro de la prochaine vue à noter</label>
+        <div class="stepper"><button class="btn" id="sk-minus" type="button" aria-label="Une vue de moins">−</button><input type="number" id="sk-n" inputmode="numeric" step="1"><button class="btn" id="sk-plus" type="button" aria-label="Une vue de plus">+</button></div>
+        <p class="small muted" id="sk-msg" aria-live="polite"></p>
+        <div class="btns"><button class="btn primary" id="sk-ok" type="button">Sauter</button><button class="btn" id="sk-cancel" type="button">Annuler</button></div>
+      </div>
     </section>
 
     <section class="list" id="shot-list"></section>
+
+    <section class="card" id="archives"></section>
 
     <section class="card">
       <h3>Sauvegarde</h3>
@@ -439,6 +463,20 @@ function fmtT(t){
   if(t<120)return Math.round(t)+' s';
   return fmt(t/60,1)+' min';
 }
+
+/* ---------- appareil choisi ----------
+   Chaque appareil a sa pellicule chargée, son carnet et ses archives.
+   vues : nombre de vues par pose (2 en demi-format). */
+const BODIES={
+  h35n:{short:'H35N',name:'Kodak H35N',full:'Kodak Ektar H35N · demi-format',vues:2,bulb:true},
+  al1:{short:'AL-1',name:'Canon AL-1',full:'Canon AL-1 · reflex 24×36',vues:1,bulb:true},
+  prima:{short:'Prima Twin',name:'Canon Prima Twin',full:'Canon Prima Twin · 38 et 70 mm',vues:1,bulb:false}
+};
+if(!BODIES[settings.cam])settings.cam='h35n';
+/* les pellicules enregistrées avant la v15 n'ont pas d'appareil : ce sont celles du H35N */
+const LE={h35n:'le H35N',al1:'l’AL-1',prima:'le Prima Twin'};
+const DU={h35n:'du H35N',al1:'de l’AL-1',prima:'du Prima Twin'};
+const camOf=r=>BODIES[r.cam]?r.cam:'h35n';
 
 /* ---------- bibliothèque de pellicules ----------
    grain, contraste, saturation : 1 (fin / doux / sobre) à 5 (marqué / fort / vif) ; saturation null en N&B.
@@ -616,12 +654,12 @@ function fillEx(id,d){
 }
 
 /* ---------- état ---------- */
-const st={ev:null,evSet:false,bulb:false,activeId:lget('h35n-active',null),jTouched:false,lastMode:null,rawEV:null};
+const st={ev:null,evSet:false,bulb:false,actives:Object.assign({h35n:lget('h35n-active',null)},lget('h35n-actives',{})),viewId:null,jTouched:false,lastMode:null,rawEV:null};
 let items=lget('h35n-items',{});
 
 /* ---------- verdict ---------- */
 /* m : réglage conseillé (n = normal f/11, f8 = position flash sans pile, fl = flash avec pile) */
-function verdict(ev){
+function verdictH35n(ev){
   const d=ev-idealEV(),[lu,lo,lmax]=curLat(),f=curFilm();
   const film=f?f.name:'la pellicule';
   let r;
@@ -635,6 +673,27 @@ function verdict(ev){
   return r;
 }
 
+/* AL-1 : l'appli conseille un diaphragme, l'appareil règle la vitesse */
+function verdictAl1(ev){
+  const N=al1Max(),z=zoneAt(CAMS.find(c=>c.id==='al1').zones(),ev),p=al1Pick(ev),sp=al1Speed(p.N,ev);
+  const m='a'+p.N,pill=fN(p.N)+' · '+sp;
+  if(z[3].startsWith('Hors'))return {k:'limit',w:'Trop sombre',m:'a'+N,pill:'Pose B',t:'Il fait trop sombre pour la mesure de l’AL-1. Passe en pose B sur trépied (interrupteur Mode bulb en haut), ajoute un flash ou charge une pellicule plus sensible.'};
+  if(z[3].startsWith('Trépied'))return {k:'limit',w:'Trépied',m,pill,t:'Même à '+fN(N)+', la vitesse descend vers '+sp+' : pose l’appareil ou prends un trépied, sinon la photo sera bougée.'};
+  if(z[2]==='good')return {k:'ideal',w:'Main levée',m,pill,t:'Règle le diaphragme sur '+fN(p.N)+' : l’AL-1 choisira environ '+sp+'.'+(p.N===N&&N<4?' À pleine ouverture, soigne la mise au point : la zone nette est très courte.':' Ouvre plus pour un fond flou, ferme plus pour une grande zone nette.')};
+  if(z[2]==='warn')return {k:'bright',w:'Lumineux',m,pill,t:'Beaucoup de lumière pour cette pellicule : ferme le diaphragme à '+fN(p.N)+' et vérifie que la vitesse ne dépasse pas 1/1000 s.'};
+  return {k:'over',w:'Trop de lumière',m,pill,t:'Trop de lumière pour cette pellicule, même diaphragme fermé. Cherche l’ombre ou charge une pellicule moins sensible.'};
+}
+/* Prima Twin : tout est automatique, on annonce surtout si le flash va partir */
+function verdictPrima(ev){
+  const a=zoneAt(primaZones(...PRIMA[38]),ev),b=zoneAt(primaZones(...PRIMA[70]),ev);
+  if(a[2]==='flash')return {k:'flash',w:'Flash auto',m:'p38f',pill:'Flash · 38 mm',t:'Le flash partira tout seul. Reste à moins de '+fmtM(primaReach(3.5))+' m du sujet en 38 mm, '+fmtM(primaReach(6))+' m en 70 mm.'};
+  if(a[2]==='good'&&b[2]==='flash')return {k:'limit',w:'Reste en 38 mm',m:'p38',pill:'Sans flash · 38 mm',t:'Assez de lumière sans flash en 38 mm. En 70 mm, le flash se déclencherait.'};
+  if(a[2]==='good')return {k:'ideal',w:'Idéal',m:'p38',pill:'Sans flash · 38 ou 70 mm',t:'Assez de lumière pour les deux focales, sans flash.'};
+  if(a[2]==='warn')return {k:'bright',w:'Lumineux',m:'p38',pill:'Sans flash',t:'Légère surexposition possible avec cette pellicule, mais ça passe.'};
+  return {k:'over',w:'Trop de lumière',m:'p38',pill:'Sans flash',t:'Trop de lumière pour cette pellicule. Cherche l’ombre ou charge une pellicule moins sensible.'};
+}
+const verdict=ev=>(settings.cam==='al1'?verdictAl1:settings.cam==='prima'?verdictPrima:verdictH35n)(ev);
+
 /* ---------- jauge : les trois appareils sur la même frise ----------
    Échelle en EV à ISO 100 (lumière de la scène). Chaque appareil : zones [début, fin, couleur, libellé].
    Même pellicule (ISO et latitude) pour les trois. */
@@ -642,15 +701,30 @@ const pct=ev=>(clamp(ev,2,16)-2)/14*100;
 const ZC={flash:'var(--flash)',mix:'color-mix(in srgb,var(--flash) 55%,var(--warn))',warn:'var(--warn)',mid:'color-mix(in srgb,var(--good) 55%,var(--warn))',good:'var(--good)',bad:'var(--bad)'};
 const fmtM=m=>fmt(Math.round(m*2)/2,1).replace(/,0$/,'');
 const SPEEDS=[2,1,1/2,1/4,1/8,1/15,1/30,1/60,1/125,1/250,1/500,1/1000];
-const STOPS=[1.2,1.4,1.8,2,2.8,4,5.6,8,11,16,22];
+const STOPS=[1.4,2,2.8,4,5.6,8,11,16,22];
 const near=(arr,x)=>arr.reduce((p,c)=>Math.abs(log2(c/x))<Math.abs(log2(p/x))?c:p);
 const fN=N=>'f/'+fmt(N,1).replace(/,0$/,'');
-const speed=(N,camEV)=>fmtT(near(SPEEDS,N*N/Math.pow(2,camEV)));
+/* AL-1 : diaphragmes de l'objectif, puis diaphragme conseillé (le plus fermé jusqu'à f/8 qui garde au moins 1/60 s) */
+const al1Max=()=>settings.al1N||1.8;
+const al1Stops=()=>[al1Max(),...STOPS.filter(x=>x>al1Max()*1.13)];
+const al1Time=(N,ev,iso)=>N*N/Math.pow(2,ev+log2((iso||settings.iso)/100));
+function al1Speed(N,ev,iso){
+  const t=al1Time(N,ev,iso);
+  return t<1/1450?'plus de 1/1000 s':t>2.8?'pose B':fmtT(near(SPEEDS,t));
+}
+function al1Pick(ev){
+  const all=al1Stops();let N;
+  if(al1Time(8,ev)<1/710)N=all.find(x=>x>=8&&x<=16&&al1Time(x,ev)>=1/720)||(al1Time(16,ev)>=1/1100?16:22);
+  else N=all.filter(x=>x<=8&&al1Time(x,ev)<=1/45).pop()||all[0];
+  return {N,t:al1Time(N,ev)};
+}
+const PRIMA={38:[3.5,60,22,250],70:[6,100,24,200]};
+const primaReach=N=>10.7*Math.sqrt(settings.iso/100)/N;
 /* Prima Twin (Sure Shot Tele Max) : ouverture N, vitesse mini avec flash auto 1/tMin, f/Nmax à 1/tMax, flash NG 10,7 */
 function primaZones(N,tMin,Nmax,tMax){
   const o=log2(settings.iso/100),[lu,lo,lmax]=curLat();
   const fl=log2(N*N*tMin)-o, top=log2(Nmax*Nmax*tMax)-o;
-  const reach=10.7*Math.sqrt(settings.iso/100)/N;
+  const reach=primaReach(N);
   return [[-9,fl,'flash','Flash auto · sujet à < '+fmtM(reach)+' m'],[fl,top+lo,'good','Sans flash'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
 }
 const CAMS=[
@@ -658,34 +732,32 @@ const CAMS=[
     const I=idealEV(),[lu,lo,lmax]=curLat();
     return [[-9,I-3,'flash','Flash + pile, sujet proche'],[I-3,I-2,'mix','f/8, ou flash + pile'],[I-2,I-lu,'warn','Position flash · f/8'],[I-lu,I+lo,'good','Normal · f/11'],[I+lo,I+lmax,'warn','Un peu trop de lumière'],[I+lmax,30,'bad','Trop de lumière']];
   }},
-  {id:'prima38',name:'Prima Twin · 38 mm',zones(){return primaZones(3.5,60,22,250);}},
-  {id:'prima70',name:'Prima Twin · 70 mm',zones(){return primaZones(6,100,24,200);}},
+  {id:'prima38',name:'Prima Twin · 38 mm',zones(){return primaZones(...PRIMA[38]);}},
+  {id:'prima70',name:'Prima Twin · 70 mm',zones(){return primaZones(...PRIMA[70]);}},
   {id:'al1',name:'Canon AL-1',zones(){
     const o=log2(settings.iso/100),[lu,lo,lmax]=curLat(),N=settings.al1N||1.8;
     const floor=Math.max(1+2*log2(N/1.4),log2(N*N/2))-o, hand=log2(N*N*30)-o, top=18-o;
     return [[-9,floor,'bad','Hors mesure · pose B'],[floor,hand,'warn','Trépied · pose lente'],[hand,top+lo,'good','Main levée'],[top+lo,top+lmax,'warn','Un peu trop de lumière'],[top+lmax,30,'bad','Trop de lumière']];
   },label(ev,z){
-    const N=settings.al1N||1.8,c=ev+log2(settings.iso/100),t8=64/Math.pow(2,c);
-    if(z[2]==='good'){
-      if(t8>1/30&&N<8)return 'Main levée · '+fN(N)+' à '+speed(N,c);
-      if(t8>=1/500)return 'Main levée · f/8 à '+speed(8,c);
-      const n=Math.min(22,near(STOPS,Math.sqrt(Math.pow(2,c)/500)));return 'Main levée · '+fN(n)+' à '+speed(n,c);
-    }
-    if(z[2]==='warn'&&z[3].startsWith('Trépied'))return 'Trépied · '+fN(N)+' à '+speed(N,c);
+    const p=al1Pick(ev);
+    if(z[2]==='good')return 'Main levée · '+fN(p.N)+' à '+al1Speed(p.N,ev);
+    if(z[2]==='warn'&&z[3].startsWith('Trépied'))return 'Trépied · '+fN(p.N)+' à '+al1Speed(p.N,ev);
     return z[3];
   }}
 ];
 const zoneAt=(zs,ev)=>zs.find(([a,b])=>ev>=a&&ev<b)||zs[zs.length-1];
 function buildGauge(){
   const box=$('#cmp');box.replaceChildren();
-  for(const c of CAMS){
+  /* l'appareil choisi en premier */
+  const mine=c=>c.id.startsWith(settings.cam);
+  for(const c of [...CAMS.filter(mine),...CAMS.filter(c=>!mine(c))]){
     const bar=el('div',{class:'bar'});
     bar.style.background='linear-gradient(90deg,'+c.zones().map(([a,b,k])=>{const col=`color-mix(in srgb,${ZC[k]} 72%,var(--bg))`;return `${col} ${pct(a)}%,${col} ${pct(b)}%`;}).join(',')+')';
     box.append(el('div',{class:'cmp','data-cam':c.id},
       el('div',{class:'cmp-h'},el('span',{class:'cmp-n',text:c.name}),el('span',{class:'cmp-s'})),
       el('div',{class:'gauge'},bar,el('div',{class:'mark'}))));
   }
-  $('#cmp-note').textContent='Même pellicule partout (ISO '+settings.iso+'). AL-1 calculé avec un objectif à f/'+fmt(settings.al1N||1.8,1).replace(/,0$/,'')+'.';
+  $('#cmp-note').textContent='Même pellicule partout : '+(curFilm()?curFilm().name+', ':'')+'ISO '+settings.iso+'. AL-1 calculé avec un objectif à f/'+fmt(settings.al1N||1.8,1).replace(/,0$/,'')+'.';
   if(st.evSet)updateMeter();
 }
 function updateCmp(has){
@@ -707,11 +779,15 @@ function buildTicks(){
 /* ---------- mesure ---------- */
 function updateSettingsUI(){
   const f=curFilm();
-  $('#specs').replaceChildren(el('span',{text:'f/11 · f/8 en position flash'}),el('span',{text:'1/100 s'}),el('span',{text:'ISO '+settings.iso}),...(f?[el('span',{text:f.name})]:[]));
+  const sp={h35n:['f/11 · f/8 en position flash','1/100 s'],al1:[fN(al1Max())+' à f/22','2 s à 1/1000 s'],prima:['38 mm f/3,5 · 70 mm f/6','tout auto']}[settings.cam];
+  const r=loadedRoll(),name=EX.on?(f&&f.name):(r?r.name:'aucune pellicule chargée');
+  $('#specs').replaceChildren(...[...sp,'ISO '+settings.iso,name].filter(Boolean).map(t=>el('span',{text:t})));
   $('#cal-range').value=String(settings.cal);$('#cal-read').textContent=(settings.cal>=0?'+':'−')+fmt(Math.abs(settings.cal))+' EV';
   buildGauge();
 }
 const stat=(i,label,val)=>{$('#sl-'+i).textContent=label;$('#sv-'+i).textContent=val;};
+/* pose B : diaphragmes proposés selon l'appareil */
+const bulbN=()=>settings.cam==='al1'?[8,al1Max()]:[N_NORMAL,N_FLASH];
 function updateMeter(){
   const has=st.evSet&&st.ev!=null;
   const pill=$('#v-flash'),att=$('#s-attach'),lab=$('#s-attach-l');
@@ -724,20 +800,24 @@ function updateMeter(){
     $('#v-text').textContent=st.bulb?'Mesure la lumière pour connaître le temps de pose en mode bulb.':'Lance la mesure en direct, ou prends une photo, pour connaître la lumière.';
     pill.dataset.f='';pill.textContent=st.bulb?'Mode bulb':'Pas de mesure';
     stat(1,'Lumière (EV)','—');
-    if(st.bulb){stat(2,'Pose f/11','—');stat(3,'Pose f/8','—');}else{stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));}
+    if(st.bulb){stat(2,'Pose '+fN(bulbN()[0]),'—');stat(3,'Pose '+fN(bulbN()[1]),'—');}
+    else if(settings.cam==='al1'){stat(2,'À f/8','—');stat(3,'À '+fN(al1Max()),'—');}
+    else if(settings.cam==='prima'){stat(2,'Flash en 38 mm','—');stat(3,'Flash en 70 mm','—');}
+    else{stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));}
     att.disabled=true;att.checked=false;lab.textContent='Aucune mesure de lumière';
     return;
   }
   if(st.bulb){
-    const t11=bulbT(st.ev,N_NORMAL),t8=bulbT(st.ev,N_FLASH);
+    const [n1,n2]=bulbN(),al1=settings.cam==='al1',t11=bulbT(st.ev,n1),t8=bulbT(st.ev,n2);
     $('#verdict').dataset.v='bulb';
     $('#v-word').textContent=fmtT(t11);
-    let txt='Pose B à f/11. En position flash sans pile (f/8) : '+fmtT(t8)+'. Trépied et déclencheur souple conseillés.';
-    if(t11<=0.02)txt+=' Il y a assez de lumière pour la prise normale (1/100 s) : le mode bulb n’est pas utile ici.';
+    let txt='Pose B à '+fN(n1)+'. '+(al1?'À '+fN(n2):'En position flash sans pile (f/8)')+' : '+fmtT(t8)+'. Trépied et déclencheur souple conseillés.';
+    if(al1&&t11<=2)txt+=' L’AL-1 sait poser seul jusqu’à 2 s : le mode bulb n’est pas utile ici.';
+    if(!al1&&t11<=0.02)txt+=' Il y a assez de lumière pour la prise normale (1/100 s) : le mode bulb n’est pas utile ici.';
     if(t11>=4)txt+=' Longue pose : les couleurs peuvent dériver et la pellicule perd en sensibilité, prévois un peu plus long.';
     $('#v-text').textContent=txt;
-    pill.dataset.f='';pill.textContent='Mode bulb · f/11';
-    stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Pose f/11',fmtT(t11));stat(3,'Pose f/8',fmtT(t8));
+    pill.dataset.f='';pill.textContent='Mode bulb · '+fN(n1);
+    stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Pose '+fN(n1),fmtT(t11));stat(3,'Pose '+fN(n2),fmtT(t8));
     att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · pose B '+fmtT(t11);
     return;
   }
@@ -746,8 +826,17 @@ function updateMeter(){
   $('#v-word').textContent=v.w;
   $('#v-text').textContent=v.t;
   pill.dataset.f=v.m;pill.textContent=v.pill;
-  stat(1,'Lumière (EV)',fmt(st.ev));stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));
-  $('#expo').hidden=false;fillEx('ex-11',v.d);fillEx('ex-8',v.d+STOP8);
+  stat(1,'Lumière (EV)',fmt(st.ev));
+  if(settings.cam==='al1'){
+    const short=N=>al1Speed(N,st.ev).replace('plus de 1/1000 s','> 1/1000');
+    stat(2,'À f/8',short(8));stat(3,'À '+fN(al1Max()),short(al1Max()));
+  }else if(settings.cam==='prima'){
+    const fl=mm=>zoneAt(primaZones(...PRIMA[mm]),st.ev)[2]==='flash'?'Oui':'Non';
+    stat(2,'Flash en 38 mm',fl(38));stat(3,'Flash en 70 mm',fl(70));
+  }else{
+    stat(2,'Idéal f/11',fmt(idealEV()));stat(3,'Idéal f/8',fmt(idealEV()-STOP8));
+    $('#expo').hidden=false;fillEx('ex-11',v.d);fillEx('ex-8',v.d+STOP8);
+  }
   att.disabled=false;lab.textContent='Joindre la mesure : EV '+fmt(st.ev)+' · '+v.w;
 }
 function measured(ev){
@@ -755,9 +844,24 @@ function measured(ev){
   st.ev=ev;
   const first=!st.evSet;st.evSet=true;
   if(first)$('#s-attach').checked=true;
-  const m=st.bulb?'n':verdict(ev).m;
-  if(first||m!==st.lastMode){$('#s-mode').value=m;st.lastMode=m;}
+  suggestMode();
   updateMeter();
+}
+/* réglages proposés pour noter une vue, selon l'appareil */
+const MODES={
+  h35n:()=>[['n','Normal · f/11'],['f8','Flash sans pile · f/8'],['fl','Flash avec pile · f/8']],
+  al1:()=>[['','Non noté'],...al1Stops().map(N=>['a'+N,fN(N)])],
+  prima:()=>[['','Non noté'],['p38','38 mm, sans flash'],['p38f','38 mm, avec flash'],['p70','70 mm, sans flash'],['p70f','70 mm, avec flash']]
+};
+function buildModes(){
+  $('#s-mode').replaceChildren(...MODES[settings.cam]().map(([v,t])=>el('option',{value:v,text:t})));
+  $('#s-mode-l').textContent={h35n:'Réglage utilisé',al1:'Diaphragme utilisé',prima:'Focale et flash'}[settings.cam];
+  st.lastMode=null;suggestMode();
+}
+function suggestMode(){
+  if(!st.evSet||st.ev==null)return;
+  const m=st.bulb?(settings.cam==='al1'?'a8':'n'):verdict(st.ev).m;
+  if(m!==st.lastMode){$('#s-mode').value=m;st.lastMode=m;}
 }
 $('#bulb-sw').addEventListener('click',()=>{
   st.bulb=!st.bulb;
@@ -865,7 +969,7 @@ const Live={on:false,stream:null,track:null,mode:null,ic:null,caps:null,wbK:unde
 const liveMsg=t=>{$('#live-msg').textContent=t;};
 const idleMsg=()=>settings.metering==='spot'
   ?'Mode spot : vise avec le cercle la zone qui compte (un visage, un ton moyen). Évite un mur clair ou le ciel, la mesure serait trompée.'
-  :'Mode moyenne : la mesure couvre toute l’image, avec plus de poids au centre, comme ton H35N qui ne vise rien de précis.';
+  :'Mode moyenne : la mesure couvre toute l’image, avec plus de poids au centre, comme un appareil classique.';
 function setMetering(m){
   settings.metering=m==='spot'?'spot':'moyenne';saveSettings();
   document.querySelectorAll('#mm .chip').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===settings.metering)));
@@ -1075,8 +1179,8 @@ function setSync(){
   $('#sync').textContent=last?'Données sur cet appareil · dernière sauvegarde '+new Date(last).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'Données sur cet appareil · pas encore de sauvegarde';
 }
 const persist=()=>lset('h35n-items',items);
-function save(o){items[o.id]=o;persist();renderAll();}
-function remove(id){delete items[id];persist();renderAll();}
+function save(o){items[o.id]=o;persist();refresh();}
+function remove(id){delete items[id];persist();refresh();}
 
 $('#exp').addEventListener('click',()=>{
   const blob=new Blob([JSON.stringify({app:'carnet-h35n',v:1,items,settings},null,2)],{type:'application/json'});
@@ -1101,7 +1205,7 @@ $('#imp').addEventListener('change',async e=>{
         items[o.id]=o;n++;
       }
     });
-    persist();renderAll();
+    persist();refresh();
     msg.textContent=n+' élément'+(n>1?'s':'')+' importé'+(n>1?'s':'')+'.';
   }catch(err){msg.textContent='Ce fichier n’est pas une sauvegarde du carnet.';}
 });
@@ -1115,9 +1219,17 @@ function meter(label,key,v){
   lv.append(el('em',{text:LEVELS[key][v-1]}));
   return [el('span',{class:'muted',text:label}),lv];
 }
-function filmCard(f,iso){
-  iso=iso||f.iso;
-  const I=log2(N_NORMAL*N_NORMAL/SHUTTER)-log2(iso/100);
+/* conseil et défauts selon l'appareil : ceux de la bibliothèque sont écrits pour le H35N */
+function filmTip(f,iso,cam){
+  const o=log2(iso/100),at=x=>'EV '+fmt(x)+' ('+lightDesc(x)+')';
+  if(cam==='al1'){const N=al1Max();return 'À main levée dès '+at(log2(N*N*30)-o)+' à '+fN(N)+', et dès '+at(log2(64*60)-o)+' à f/8.';}
+  if(cam==='prima')return 'Sans flash dès '+at(log2(3.5*3.5*60)-o)+' en 38 mm, et dès '+at(log2(36*100)-o)+' en 70 mm.';
+  const I=log2(N_NORMAL*N_NORMAL/SHUTTER)-o;
+  return f.c+' Exposition juste à f/11 vers '+at(I)+', à f/8 vers '+at(I-STOP8)+'.';
+}
+const filmFlaws=(f,cam)=>cam==='h35n'?f.d:f.d.filter(t=>!/f\/11|^Trop lente|demi-format/.test(t)).map(t=>t.replace(' pour le H35N',''));
+function filmCard(f,iso,cam){
+  iso=iso||f.iso;cam=cam||settings.cam;
   const m=el('div',{class:'meters'},meter('Grain','grain',f.grain),meter('Contraste','contraste',f.contraste),f.saturation?meter('Couleurs','saturation',f.saturation):null);
   const [lu,lo,lmax]=f.lat;
   const latTxt='Tolère environ −'+fmt(lu)+' diaph en sous-exposition et jusqu’à +'+fmt(lmax)+' en surexposition (idéal jusqu’à +'+fmt(lo)+').';
@@ -1127,8 +1239,8 @@ function filmCard(f,iso){
     el('p',{class:'small'},el('b',{text:'Latitude · '}),latTxt),
     el('div',{class:'qd'},
       el('div',{class:'good'},el('h3',{text:'Qualités'}),el('ul',null,f.q.map(t=>el('li',{text:t})))),
-      el('div',{class:'bad'},el('h3',{text:'Défauts'}),el('ul',null,f.d.map(t=>el('li',{text:t}))))),
-    el('p',{class:'tip'},el('b',{text:'Sur le H35N · '}),f.c+' Exposition juste à f/11 vers EV '+fmt(I)+' ('+lightDesc(I)+'), à f/8 vers EV '+fmt(I-STOP8)+' ('+lightDesc(I-STOP8)+').')
+      el('div',{class:'bad'},el('h3',{text:'Défauts'}),el('ul',null,filmFlaws(f,cam).map(t=>el('li',{text:t}))))),
+    el('p',{class:'tip'},el('b',{text:'Sur '+LE[cam]+' · '}),filmTip(f,iso,cam))
   );
 }
 function renderLib(){
@@ -1154,6 +1266,11 @@ function pickFilm(id){
 function openNewRoll(){
   lib.type='tous';lib.q='';lib.sel=null;$('#lib-q').value='';$('#nr-name').value='';
   renderLib();
+  const cur=loadedRoll(),v=BODIES[settings.cam].vues;
+  $('#nr-title').textContent='Nouvelle pellicule · '+BODIES[settings.cam].name;
+  $('#nr-warn').hidden=!cur;
+  if(cur)$('#nr-warn').textContent='« '+cur.name+' » ('+cur.shots.length+'/'+cur.frames+') sera terminée et rangée dans les archives '+DU[settings.cam]+'.';
+  [...$('#nr-poses').options].forEach(o=>{o.textContent=o.value+' poses'+(v>1?' · '+o.value*v+' vues':'');});
   $('#newroll').hidden=false;
   $('#newroll').scrollIntoView({block:'start',behavior:'smooth'});
 }
@@ -1162,9 +1279,44 @@ $('#nr-iso').addEventListener('change',()=>{if(filmById(lib.sel))renderLib();});
 
 /* ---------- pellicules ---------- */
 const rolls=()=>Object.values(items).filter(x=>x&&x.kind==='roll').sort((a,b)=>b.created-a.created);
-function activeRoll(){
-  const all=rolls();
-  return (st.activeId&&items[st.activeId])||all.find(r=>r.status==='cours')||all[0]||null;
+/* pellicules en cours dans un appareil : normalement une seule */
+const inCam=cam=>rolls().filter(r=>camOf(r)===cam&&r.status==='cours');
+function loadedRoll(cam){
+  cam=cam||settings.cam;
+  const l=inCam(cam);
+  return l.find(r=>r.id===st.actives[cam])||l[0]||null;
+}
+const archived=cam=>rolls().filter(r=>camOf(r)===cam&&r.status!=='cours').sort((a,b)=>(b.finished||b.created)-(a.finished||a.created));
+/* pellicule affichée dans le carnet : une archive ouverte, sinon celle de l'appareil */
+const shownRoll=()=>(st.viewId&&items[st.viewId])||loadedRoll();
+function setLoaded(r){st.actives[camOf(r)]=r.id;lset('h35n-actives',st.actives);}
+/* la mesure suit toujours la pellicule chargée dans l'appareil choisi, jamais une archive */
+function syncFilm(){
+  const r=loadedRoll(),to=EX.on?EX.real:settings;
+  to.filmId=r?r.filmId||null:null;
+  if(r)to.iso=r.iso;
+  saveSettings();
+}
+function refresh(){
+  if(st.viewId&&!items[st.viewId])st.viewId=null;
+  syncFilm();updateSettingsUI();suggestMode();updateMeter();renderAll();
+}
+function setCam(cam){
+  if(cam===settings.cam)return;
+  settings.cam=cam;st.viewId=null;
+  if(st.bulb&&!BODIES[cam].bulb){st.bulb=false;$('#bulb-sw').setAttribute('aria-checked','false');}
+  $('#newroll').hidden=true;closeSkip();$('#s-star').checked=false;
+  syncFilm();buildModes();refresh();
+}
+function renderCams(){
+  const b=BODIES[settings.cam];
+  $('#cam-full').textContent=b.full;$('#cam-title').textContent='Carnet '+b.short;
+  $('#bulb-sw').hidden=!b.bulb;$('#s-star-l').hidden=settings.cam!=='h35n';
+  $('#camsel').replaceChildren(...Object.keys(BODIES).map(id=>{
+    const r=loadedRoll(id);
+    return el('button',{class:'chip',type:'button','aria-pressed':String(id===settings.cam),onclick:()=>setCam(id)},
+      el('span',{text:BODIES[id].short}),el('span',{class:'ev',text:r?r.shots.length+'/'+r.frames:'vide'}));
+  }));
 }
 const STATUS={cours:'En cours',finie:'À développer',developpee:'Développée'};
 function twoStep(btn,action){
@@ -1175,72 +1327,160 @@ function twoStep(btn,action){
   });
   return btn;
 }
-function setStatus(r,status){const o=clone(r);o.status=status;save(o);}
+function setStatus(r,status){
+  const o=clone(r);o.status=status;
+  if(status==='finie'&&r.status==='cours')o.finished=Date.now();
+  if(status==='cours'){delete o.finished;setLoaded(o);}
+  st.viewId=status==='developpee'?o.id:null;
+  save(o);
+}
+const skippedIn=r=>r.shots.filter(s=>s.skip).length;
+const day=t=>new Date(t).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
+function openRoll(id){
+  st.viewId=id;$('#newroll').hidden=true;closeSkip();renderAll();
+  $('#rolls-bar').scrollIntoView({block:'start',behavior:'smooth'});
+}
 
 function renderRolls(){
-  const bar=$('#rolls-bar'),act=activeRoll();
+  const bar=$('#rolls-bar'),l=inCam(settings.cam),cur=loadedRoll();
   bar.replaceChildren();
-  rolls().forEach(r=>{
-    bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(!!act&&act.id===r.id),onclick:()=>{if(EX.on)$('#ex-sw').click();st.activeId=r.id;lset('h35n-active',r.id);settings.iso=r.iso;settings.filmId=r.filmId||null;saveSettings();updateSettingsUI();updateMeter();renderAll();}},
-      el('span',{text:r.name}),el('span',{class:'ev',text:r.shots.length+'/'+r.frames})));
-  });
-  bar.append(el('button',{class:'chip',type:'button',onclick:openNewRoll},el('span',{text:'+ Nouvelle pellicule'})));
+  if(st.viewId){
+    bar.append(el('button',{class:'chip',type:'button',onclick:()=>{st.viewId=null;renderAll();}},el('span',{text:cur?'← Pellicule en cours':'← Fermer l’archive'})));
+    return;
+  }
+  /* plusieurs pellicules en cours (reprise d'une archive, import) : on choisit laquelle est dans l'appareil */
+  if(l.length>1)l.forEach(r=>bar.append(el('button',{class:'chip',type:'button','aria-pressed':String(cur.id===r.id),onclick:()=>{setLoaded(r);closeSkip();refresh();}},
+    el('span',{text:r.name}),el('span',{class:'ev',text:r.shots.length+'/'+r.frames}))));
+  if(cur)bar.append(el('button',{class:'chip',type:'button',onclick:openNewRoll},el('span',{text:'+ Nouvelle pellicule'})));
+}
+function renderArchives(){
+  const box=$('#archives'),l=archived(settings.cam);
+  box.hidden=!!st.viewId;
+  box.replaceChildren(el('h3',{text:'Archives · '+BODIES[settings.cam].name}));
+  if(!l.length){box.append(el('p',{class:'empty',text:'Aucune pellicule archivée. Une pellicule terminée se range ici, avec toutes ses vues.'}));return;}
+  box.append(el('div',{class:'arch'},l.map(r=>el('button',{class:'chip',type:'button',onclick:()=>openRoll(r.id)},
+    el('span',{class:'nm'},el('span',{text:r.name}),el('small',{text:STATUS[r.status]+' · '+(r.finished?'terminée le '+day(r.finished):'chargée le '+day(r.created))})),
+    el('span',{class:'ev',text:r.shots.length+'/'+r.frames})))));
 }
 function renderHead(){
-  const box=$('#roll-head'),r=activeRoll();
+  const box=$('#roll-head'),r=shownRoll();
   box.replaceChildren();
   if(!r){
     $('#shot-form').hidden=true;
-    box.append(el('h2',{text:'Aucune pellicule chargée'}),el('p',{class:'muted small',text:'Charge ta pellicule pour compter les vues et noter la lumière de chacune. Une pellicule de 36 poses donne 72 vues en demi-format.'}),
+    box.append(el('h2',{text:'Aucune pellicule dans '+LE[settings.cam]}),el('p',{class:'muted small',text:'Charge ta pellicule pour compter les vues et noter la lumière de chacune.'+(settings.cam==='h35n'?' Une pellicule de 36 poses donne 72 vues en demi-format.':'')}),
       el('button',{class:'btn primary',type:'button',onclick:openNewRoll},'Charger une pellicule'));
     return;
   }
-  const n=r.shots.length;
+  const n=r.shots.length,sk=skippedIn(r);
   box.append(
     el('div',{class:'row'},el('h2',{text:r.name}),el('span',{class:'pill status',text:STATUS[r.status]||r.status})),
     el('div',{class:'counter'},el('span',{class:'big',text:pad(n)}),el('span',{class:'mono muted',text:'/ '+pad(r.frames)+' vues · ISO '+r.iso})),
-    (()=>{const s=el('div',{class:'strip','aria-hidden':'true'});for(let i=0;i<r.frames;i++)s.append(el('i',{class:i<n?'on':(i===n&&r.status==='cours'?'next':'')}));return s;})()
+    (()=>{const s=el('div',{class:'strip','aria-hidden':'true'});for(let i=0;i<r.frames;i++)s.append(el('i',{class:i<n?(r.shots[i].skip?'skip':'on'):(i===n&&r.status==='cours'?'next':'')}));return s;})()
   );
+  box.append(el('p',{class:'small muted',text:'Chargée le '+day(r.created)+(r.finished?' · terminée le '+day(r.finished):'')+(sk?' · '+sk+(sk>1?' vues non notées':' vue non notée'):'')}));
   const rf=filmById(r.filmId);
-  if(rf)box.append(el('details',null,el('summary',{text:'Fiche de la pellicule'}),filmCard(rf,r.iso)));
+  if(rf)box.append(el('details',null,el('summary',{text:'Fiche de la pellicule'}),filmCard(rf,r.iso,camOf(r))));
   const acts=el('div',{class:'btns'});
-  if(r.status==='cours')acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'finie')},'Pellicule terminée'));
-  if(r.status==='finie'){acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'developpee')},'Marquer développée'),el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'cours')},'Reprendre'));}
+  if(r.status==='cours')acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'finie')},'Terminer et archiver'));
+  if(r.status==='finie'){acts.append(el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'developpee')},'Marquer développée'),el('button',{class:'btn small',type:'button',onclick:()=>setStatus(r,'cours')},'Remettre dans l’appareil'));}
   acts.append(twoStep(el('button',{class:'btn small',type:'button'},'Supprimer'),()=>remove(r.id)));
   box.append(acts);
   const full=n>=r.frames;
   $('#shot-form').hidden=r.status!=='cours';
+  if(full||r.status!=='cours')closeSkip();
+  $('#sk-open').hidden=full;
   $('#s-add').disabled=full;
-  $('#s-add').textContent=full?'Pellicule pleine':'Vue suivante · '+pad(n+1);
+  $('#s-add').textContent=full?'Pellicule pleine : termine-la pour l’archiver':'Vue suivante · '+pad(n+1);
 }
 function renderShots(){
-  const box=$('#shot-list'),r=activeRoll();
+  const box=$('#shot-list'),r=shownRoll();
   box.replaceChildren();
   if(!r)return;
   if(!r.shots.length){box.append(el('p',{class:'empty',text:'Aucune vue notée. La première apparaîtra ici.'}));return;}
   const head=el('div',{class:'list-head'},el('h3',{text:'Vues'}));
-  if(r.status==='cours')head.append(twoStep(el('button',{class:'btn small',type:'button'},'Annuler la dernière'),()=>{const o=clone(r);o.shots.pop();save(o);}));
+  if(r.status==='cours')head.append(twoStep(el('button',{class:'btn small',type:'button'},'Annuler la dernière'),()=>{const o=clone(r);const last=o.shots.pop();
+    /* un saut s'annule en une fois */
+    if(last.skip)while(o.shots.length&&o.shots[o.shots.length-1].skip===last.skip)o.shots.pop();
+    save(o);}));
   box.append(head);
-  [...r.shots].reverse().forEach(s=>{
-    const meta=el('div',{class:'meta'},el('span',{text:dt(s.t)}));
-    const md=s.mode||(s.flash?'fl':'n');
-    if(s.ev!=null){meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));const dd=deltaFor(s.ev,md,r.iso);meta.append(el('span',{class:'tag',text:(dd>=0?'+':'−')+fmt(Math.abs(dd))+' diaph'}));}
+  const cam=camOf(r),list=[...r.shots].reverse();
+  for(let i=0;i<list.length;i++){
+    const s=list[i];
+    if(s.skip){
+      const g=[s];while(list[i+1]&&list[i+1].skip)g.push(list[++i]);
+      box.append(skipRow(r,g.map(x=>x.n).reverse()));continue;
+    }
+    const meta=el('div',{class:'meta'},el('span',{text:s.t?dt(s.t):'notée après coup'}));
+    const md=s.mode!=null?s.mode:(cam==='h35n'&&s.t?(s.flash?'fl':'n'):'');
+    if(s.ev!=null&&cam!=='h35n'){
+      meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));
+      if(md[0]==='a'&&!s.bulb)meta.append(el('span',{class:'tag',text:'≈ '+al1Speed(+md.slice(1),s.ev,r.iso)}));
+    }else if(s.ev!=null){meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));const dd=deltaFor(s.ev,md,r.iso);meta.append(el('span',{class:'tag',text:(dd>=0?'+':'−')+fmt(Math.abs(dd))+' diaph'}));}
     if(md==='f8')meta.append(el('span',{class:'tag fl',text:'f/8 sans pile'}));
     if(md==='fl')meta.append(el('span',{class:'tag fl',text:'flash'}));
+    if(md[0]==='a')meta.append(el('span',{class:'tag',text:fN(+md.slice(1))}));
+    if(md[0]==='p'){meta.append(el('span',{class:'tag',text:md.slice(1,3)+' mm'}));if(md.endsWith('f'))meta.append(el('span',{class:'tag fl',text:'flash'}));}
     if(s.bulb)meta.append(el('span',{class:'tag',text:'B '+fmtT(s.bulb)}));
     if(s.star)meta.append(el('span',{class:'tag',text:'★ filtre étoile'}));
     box.append(el('div',{class:'item'},el('span',{class:'n',text:pad(s.n)}),el('div',{class:'txt',text:s.note||'Sans note'}),meta));
-  });
+  }
 }
+/* groupe de vues sautées, avec de quoi en compléter une après coup */
+function skipRow(r,ns){
+  const a=ns[0],b=ns[ns.length-1];
+  const sel=el('select',{'aria-label':'Vue à compléter'},ns.map(n=>el('option',{value:String(n),text:'Vue '+pad(n)})));
+  const inp=el('input',{type:'text',placeholder:'Lieu, sujet',autocomplete:'off','aria-label':'Lieu, sujet'});
+  const go=()=>{
+    const note=inp.value.trim();if(!note){inp.focus();return;}
+    const o=clone(items[r.id]),i=o.shots.findIndex(s=>s.n===+sel.value);
+    if(i<0)return;
+    o.shots[i]={n:+sel.value,t:null,ev:null,note};save(o);
+  };
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
+  return el('div',{class:'item skipped'},el('span',{class:'n',text:pad(a)}),
+    el('div',{class:'txt muted',text:ns.length>1?'à '+pad(b)+' · '+ns.length+' vues non notées':'Vue non notée'}),
+    el('details',{class:'small'},el('summary',{text:'Compléter après coup'}),el('div',{style:'display:flex;flex-direction:column;gap:8px'},sel,inp,el('button',{class:'btn small',type:'button',onclick:go},'Noter cette vue'))));
+}
+/* sauter des vues : on donne le numéro de la prochaine vue, celles d'avant sont comptées « non notées » */
+const skipBounds=r=>[r.shots.length+2,r.frames+1];
+function closeSkip(){$('#sk-panel').hidden=true;$('#sk-open').setAttribute('aria-expanded','false');}
+function skipVal(){const v=parseInt($('#sk-n').value,10),[a,b]=skipBounds(loadedRoll());return v>=a&&v<=b?v:null;}
+function skipMsg(){
+  const r=loadedRoll();if(!r)return;
+  const [a,b]=skipBounds(r),v=skipVal(),from=a-1;
+  $('#sk-ok').disabled=v==null;
+  if(v==null){$('#sk-msg').textContent='Choisis un numéro entre '+a+' et '+b+'.';return;}
+  const k=v-from;
+  $('#sk-msg').textContent=(k>1?k+' vues sautées ('+pad(from)+' à '+pad(v-1)+')':'1 vue sautée ('+pad(from)+')')+(v===b?', la pellicule sera pleine.':', tu reprends à la vue '+pad(v)+'.');
+}
+function stepSkip(d){
+  const [a,b]=skipBounds(loadedRoll()),v=parseInt($('#sk-n').value,10);
+  $('#sk-n').value=String(clamp((isFinite(v)?v:a)+d,a,b));skipMsg();
+}
+$('#sk-open').addEventListener('click',()=>{
+  if(!$('#sk-panel').hidden){closeSkip();return;}
+  $('#sk-panel').hidden=false;$('#sk-open').setAttribute('aria-expanded','true');
+  $('#sk-n').value='';stepSkip(0);
+});
+$('#sk-minus').addEventListener('click',()=>stepSkip(-1));
+$('#sk-plus').addEventListener('click',()=>stepSkip(1));
+$('#sk-n').addEventListener('input',skipMsg);
+$('#sk-cancel').addEventListener('click',closeSkip);
+$('#sk-ok').addEventListener('click',()=>{
+  const v=skipVal();if(v==null)return;
+  const o=clone(loadedRoll()),id=uid('s');
+  while(o.shots.length<v-1)o.shots.push({n:o.shots.length+1,skip:id});
+  closeSkip();save(o);
+});
 function addShot(){
-  const r=activeRoll();
+  const r=loadedRoll();
   if(!r||r.status!=='cours'||r.shots.length>=r.frames)return;
   const o=clone(r);
   const withEv=$('#s-attach').checked&&st.evSet;
   const mode=$('#s-mode').value;
-  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,mode,bulb:(withEv&&st.bulb)?Math.round(bulbT(st.ev,mode==='n'?N_NORMAL:N_FLASH)*100)/100:null,note:$('#s-note').value.trim(),...($('#s-star').checked?{star:true}:{})});
+  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,mode,bulb:(withEv&&st.bulb)?Math.round(bulbT(st.ev,mode[0]==='a'?+mode.slice(1):settings.cam==='al1'?8:mode==='n'?N_NORMAL:N_FLASH)*100)/100:null,note:$('#s-note').value.trim(),...(settings.cam==='h35n'&&$('#s-star').checked?{star:true}:{})});
   $('#s-note').value='';
-  save(o);
+  closeSkip();save(o);
 }
 $('#s-add').addEventListener('click',addShot);
 $('#s-note').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addShot();}});
@@ -1248,19 +1488,20 @@ $('#nr-cancel').addEventListener('click',()=>{$('#newroll').hidden=true;});
 $('#nr-create').addEventListener('click',()=>{
   const poses=+$('#nr-poses').value,iso=+$('#nr-iso').value;
   const f=filmById(lib.sel);
-  const r={kind:'roll',id:uid('r'),name:$('#nr-name').value.trim()||(f?f.name:'Pellicule'),filmId:f?f.id:null,iso,poses,frames:poses*2,status:'cours',created:Date.now(),shots:[]};
-  st.activeId=r.id;lset('h35n-active',r.id);
+  const cam=settings.cam,old=loadedRoll();
+  if(old){const o=clone(old);o.status='finie';o.finished=Date.now();items[o.id]=o;}
+  const r={kind:'roll',id:uid('r'),cam,name:$('#nr-name').value.trim()||(f?f.name:'Pellicule'),filmId:f?f.id:null,iso,poses,frames:poses*BODIES[cam].vues,status:'cours',created:Date.now(),shots:[]};
+  setLoaded(r);st.viewId=null;closeSkip();
   if(EX.on)$('#ex-sw').click();
-  settings.iso=iso;settings.filmId=r.filmId;saveSettings();updateSettingsUI();
   $('#newroll').hidden=true;
-  save(r);updateMeter();
+  save(r);
 });
 
 /* ---------- journal ---------- */
 function renderJournal(){
-  const sel=$('#j-roll'),prev=sel.value,act=activeRoll();
+  const sel=$('#j-roll'),prev=sel.value,act=shownRoll();
   sel.replaceChildren(el('option',{value:'',text:'Aucune'}));
-  rolls().forEach(r=>sel.append(el('option',{value:r.id,text:r.name})));
+  rolls().forEach(r=>sel.append(el('option',{value:r.id,text:r.name+' · '+BODIES[camOf(r)].short+(r.status==='cours'?'':' (archivée)')})));
   const want=st.jTouched?prev:(act?act.id:'');
   sel.value=[...sel.options].some(o=>o.value===want)?want:'';
   const box=$('#j-list');box.replaceChildren();
@@ -1270,7 +1511,7 @@ function renderJournal(){
   ents.forEach(j=>{
     const r=j.rollId&&items[j.rollId];
     const meta=el('div',{class:'meta'},el('span',{text:dt(j.t)}));
-    if(r)meta.append(el('span',{text:r.name}));
+    if(r)meta.append(el('span',{text:r.name+' · '+BODIES[camOf(r)].short}));
     if(j.frames)meta.append(el('span',{class:'tag',text:'vues '+j.frames}));
     const del=twoStep(el('button',{class:'btn small',type:'button'},'Supprimer'),()=>remove(j.id));
     box.append(el('div',{class:'item',style:'grid-template-columns:1fr'},el('div',{class:'txt',text:j.text}),meta,el('div',{class:'btns'},del)));
@@ -1300,7 +1541,7 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('clic
 }));
 window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
 
-function renderAll(){renderRolls();renderHead();renderShots();renderJournal();}
+function renderAll(){renderCams();renderRolls();renderArchives();renderHead();renderShots();renderJournal();}
 
 /* ---------- démarrage ---------- */
 if(items===null||typeof items!=='object')items={};
@@ -1337,8 +1578,8 @@ if(items===null||typeof items!=='object')items={};
   sel.addEventListener('change',()=>{EX.film=sel.value;apply();});
   $('#ex-ev').addEventListener('input',e=>{EX.ev=+e.target.value;apply();});
 })();
-$('#al1-n').value=String(settings.al1N);$('#al1-n').addEventListener('change',e=>{settings.al1N=+e.target.value;saveSettings();buildGauge();});
-buildTicks();updateSettingsUI();updateMeter();renderAll();setSync();showRaw();
+$('#al1-n').value=String(settings.al1N);$('#al1-n').addEventListener('change',e=>{settings.al1N=+e.target.value;saveSettings();if(settings.cam==='al1')buildModes();updateSettingsUI();updateMeter();});
+buildTicks();buildModes();refresh();setSync();showRaw();
 showTab(location.hash.slice(1));
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
