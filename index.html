@@ -162,7 +162,8 @@ details[open] summary{margin-bottom:10px}
 .stepper input{text-align:center;font-family:var(--f-mono);font-size:1.3rem}
 .panel{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .item>details{grid-column:2}
-.bulbf{display:flex;flex-direction:column;gap:8px}
+.setf{display:flex;flex-direction:column;gap:8px}
+.edit h3{margin-top:6px}
 .edit{display:flex;flex-direction:column;gap:10px}
 .item.skipped .n{color:var(--muted)}
 .item.skipped .n{grid-row:span 1}
@@ -221,7 +222,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow"><span id="cam-full">Kodak Ektar H35N · demi-format</span> · <span class="ver" title="Version de l'appli">v17 · 25/12/2026</span></span>
+    <span class="eyebrow"><span id="cam-full">Kodak Ektar H35N · demi-format</span> · <span class="ver" title="Version de l'appli">v18 · 25/12/2026</span></span>
     <div class="titlerow">
       <h1 id="cam-title">Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -378,10 +379,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
       </label>
       <label class="check" for="s-attach"><input type="checkbox" id="s-attach" disabled> <span id="s-attach-l">Aucune mesure de lumière</span></label>
       <label class="check" for="s-star" id="s-star-l"><input type="checkbox" id="s-star"> <span>Filtre étoile ★ <span class="muted small">(aucune correction d’exposition)</span></span></label>
-      <label class="field" for="s-mode"><span id="s-mode-l">Réglage utilisé</span>
-        <select id="s-mode"></select>
-      </label>
-      <div id="s-bulb"></div>
+      <div id="s-set"></div>
       <button class="btn primary" id="s-add" type="button">Vue suivante</button>
       <button class="btn small" id="sk-open" type="button" aria-expanded="false" aria-controls="sk-panel">Sauter des vues non notées</button>
       <div class="panel" id="sk-panel" hidden>
@@ -650,7 +648,6 @@ function expoInfo(d){
   else{txt='très surexposé';c='bad';}
   return {sg,txt,c};
 }
-const deltaFor=(ev,mode,iso)=>ev-(log2(N_NORMAL*N_NORMAL/SHUTTER)-log2(iso/100))+(mode==='n'?0:STOP8);
 function fillEx(id,d){
   const e=expoInfo(d),box=$('#'+id);
   box.dataset.c=e.c;box.querySelector('b').replaceChildren(e.sg,el('small',{text:' diaph'}));box.querySelector('.desc').textContent=e.txt;
@@ -850,71 +847,97 @@ function measured(ev){
   suggestMode();
   updateMeter();
 }
-/* pose B : case à cocher et temps d'exposition, pour noter une vue ou la corriger.
-   valeur : null = pas de pose B, true = pose B sans temps noté, nombre = secondes, undefined = saisie illisible */
+/* réglages d'une vue : ouverture (ou focale), temps d'exposition et flash.
+   N : ouverture ; T : vitesse en secondes ; flash ; focal : Prima Twin seulement ;
+   bulb : null = pas de pose B, true = pose B sans temps noté, nombre = secondes. null = non noté. */
 const fmtB=t=>t===true?'':fmtT(t).replace(',0','');
-function bulbField(init){
-  const box=el('input',{type:'checkbox'}),val=el('input',{type:'text',inputmode:'decimal',placeholder:'ex. 30',autocomplete:'off','aria-label':'Temps d’exposition'});
-  const unit=el('select',{'aria-label':'Unité de temps'},el('option',{value:'1',text:'secondes'}),el('option',{value:'60',text:'minutes'}));
+/* codes des conseils de verdict(), et des vues notées avant la v18 */
+function decodeMode(m){
+  const v={N:null,T:null,flash:false,focal:null,bulb:null};
+  if(m==='n')v.N=N_NORMAL;
+  else if(m==='f8'||m==='fl'){v.N=N_FLASH;v.flash=m==='fl';}
+  else if(m&&m[0]==='a')v.N=+m.slice(1);
+  else if(m&&m[0]==='p'){v.focal=+m.slice(1,3);v.flash=m.endsWith('f');}
+  return v;
+}
+function shotSet(s,cam){
+  if('N' in s)return {N:s.N,T:s.T,flash:!!s.flash,focal:s.focal||null,bulb:s.bulb||null};
+  return Object.assign(decodeMode(s.mode!=null?s.mode:(cam==='h35n'&&s.t?(s.flash?'fl':'n'):'')),{bulb:s.bulb||null});
+}
+/* vitesse réelle : fixe sur le H35N */
+const shotTime=(v,cam)=>v.bulb?(v.bulb===true?null:v.bulb):cam==='h35n'?SHUTTER:v.T;
+function setFields(cam){
+  const opts=(sel,list)=>sel.replaceChildren(...list.map(([v,t])=>el('option',{value:String(v),text:t})));
+  /* une valeur absente de la liste (objectif changé) reste proposée */
+  const pick=(sel,v,label)=>{v=v==null?'':String(v);if(![...sel.options].some(o=>o.value===v))sel.append(el('option',{value:v,text:label}));sel.value=v;};
+  const selN=el('select',{'data-f':'N'}),selT=el('select',{'data-f':'T'}),flash=el('input',{type:'checkbox','data-f':'flash'});
+  const prima=cam==='prima';
+  opts(selN,{h35n:[['','Non notée'],[N_NORMAL,'f/11'],[N_FLASH,'f/8']],al1:[['','Non notée'],...al1Stops().map(N=>[N,fN(N)])],prima:[['','Non notée'],[38,'38 mm'],[70,'70 mm']]}[cam]);
+  opts(selT,cam==='h35n'?[['','1/100 s'],['b','Pose B (bulb)']]:[['','Auto, non noté'],...SPEEDS.map(t=>[t,fmtB(t)]),['b','Pose B (bulb)']]);
+  const val=el('input',{type:'text',inputmode:'decimal',placeholder:'ex. 30',autocomplete:'off','aria-label':'Temps de pose','data-f':'B'});
+  const unit=el('select',{'aria-label':'Unité de temps','data-f':'unit'},el('option',{value:'1',text:'secondes'}),el('option',{value:'60',text:'minutes'}));
   const hint=el('p',{class:'small muted','aria-live':'polite'});
-  const pane=el('div',{class:'bulbf'},el('div',{class:'grid2'},val,unit),hint);
-  const f={box,val,touched:false,
-    node:el('div',{class:'bulbf'},el('label',{class:'check'},box,el('span',{text:'Pose B (bulb)'})),pane),
-    set(v){
-      box.checked=v!=null;f.touched=false;hint.textContent='Temps d’exposition, facultatif.';
-      const min=typeof v==='number'&&v>=120;
+  const pane=el('div',{class:'setf'},el('div',{class:'grid2'},val,unit),hint);
+  const f={touched:false,
+    node:el('div',{class:'setf'},
+      el('div',{class:prima?'':'grid2'},el('label',{class:'field'},el('span',{text:prima?'Focale':'Ouverture'}),selN),prima?null:el('label',{class:'field'},el('span',{text:'Temps d’exposition'}),selT)),
+      prima?el('p',{class:'small muted',text:'Le Prima Twin choisit seul l’ouverture et la vitesse.'}):pane,
+      el('label',{class:'check'},flash,el('span',{text:'Flash'}))),
+    N:()=>prima||!selN.value?null:+selN.value,
+    setMain(v){pick(selN,prima?v.focal:v.N,prima?v.focal+' mm':fN(v.N||0));flash.checked=v.flash;},
+    setBulb(b){
+      f.touched=false;hint.textContent='Temps de pose, facultatif.';
+      const min=typeof b==='number'&&b>=120;
       unit.value=min?'60':'1';
-      val.value=typeof v==='number'?String(Math.round(v/(min?60:1)*100)/100).replace('.',','):'';
-      pane.hidden=!box.checked;
+      val.value=typeof b==='number'?String(Math.round(b/(min?60:1)*100)/100).replace('.',','):'';
+      if(b!=null)selT.value='b';else if(selT.value==='b')selT.value='';
+      pane.hidden=selT.value!=='b';
     },
+    set(v){f.setMain(v);if(prima)return;if(!v.bulb&&cam!=='h35n')pick(selT,v.T,v.T?fmtB(v.T):'');f.setBulb(v.bulb);},
+    /* undefined si le temps de pose est illisible */
     get(){
-      if(!box.checked)return null;
+      const v={N:f.N(),T:null,flash:flash.checked,focal:prima&&selN.value?+selN.value:null,bulb:null};
+      if(prima)return v;
+      if(selT.value!=='b'){v.T=cam!=='h35n'&&selT.value?+selT.value:null;return v;}
       const x=val.value.trim().replace(',','.');
-      if(!x)return true;
-      const n=/^\d*\.?\d+$|^\d+\.$/.test(x)?parseFloat(x):NaN;
-      return n>0?Math.round(n*unit.value*100)/100||undefined:undefined;
+      if(!x){v.bulb=true;return v;}
+      const n=/^\d*\.?\d+$|^\d+\.$/.test(x)?Math.round(parseFloat(x)*unit.value*100)/100:0;
+      if(!(n>0)){hint.textContent='Écris le temps en chiffres, par exemple 30 ou 1,5.';val.focus();return undefined;}
+      v.bulb=n;return v;
     },
     /* temps conseillé par la mesure, tant que rien n'a été saisi */
-    suggest(t){if(!box.checked||f.touched)return;f.set(t||true);if(t)hint.textContent='Temps conseillé par la mesure : remplace-le par ta pose réelle.';},
-    bad(){hint.textContent='Écris le temps en chiffres, par exemple 30 ou 1,5.';val.focus();}
+    suggest(t){if(prima||selT.value!=='b'||f.touched)return;f.setBulb(t||true);if(t)hint.textContent='Temps conseillé par la mesure : remplace-le par ta pose réelle.';},
+    onchange:null
   };
-  box.addEventListener('change',()=>{pane.hidden=!box.checked;});
+  /* H35N : le flash n'existe qu'en position f/8 */
+  flash.addEventListener('change',()=>{if(cam==='h35n'&&flash.checked)selN.value=String(N_FLASH);if(f.onchange)f.onchange();});
+  selN.addEventListener('change',()=>{if(cam==='h35n'&&selN.value!==String(N_FLASH))flash.checked=false;if(f.onchange)f.onchange();});
+  selT.addEventListener('change',()=>{pane.hidden=selT.value!=='b';if(f.onchange)f.onchange();});
   val.addEventListener('input',()=>{f.touched=true;});
   unit.addEventListener('change',()=>{f.touched=true;});
-  f.set(init);
+  f.set({N:null,T:null,flash:false,focal:null,bulb:null});
   return f;
 }
-const shotBulb=bulbField(null);
-$('#s-bulb').append(shotBulb.node);
-const modeN=(m,cam)=>m[0]==='a'?+m.slice(1):cam==='al1'?null:m==='n'?N_NORMAL:N_FLASH;
-function suggestBulb(){
-  const ok=st.evSet&&st.ev!=null&&!EX.on,t=ok?bulbT(st.ev,modeN($('#s-mode').value,settings.cam)||8):0;
-  /* sous une demi-seconde, une pose à la main n'a pas de sens */
-  shotBulb.suggest(t>=0.5?(t>=10?Math.round(t):Math.round(t*10)/10):null);
-}
-function resetBulb(){
-  $('#s-bulb').hidden=!BODIES[settings.cam].bulb;
-  shotBulb.set(st.bulb&&BODIES[settings.cam].bulb?true:null);suggestBulb();
-}
-shotBulb.box.addEventListener('change',suggestBulb);
-$('#s-mode').addEventListener('change',suggestBulb);
-/* réglages proposés pour noter une vue, selon l'appareil */
-const MODES={
-  h35n:()=>[['n','Normal · f/11'],['f8','Flash sans pile · f/8'],['fl','Flash avec pile · f/8']],
-  al1:()=>[['','Non noté'],...al1Stops().map(N=>['a'+N,fN(N)])],
-  prima:()=>[['','Non noté'],['p38','38 mm, sans flash'],['p38f','38 mm, avec flash'],['p70','70 mm, sans flash'],['p70f','70 mm, avec flash']]
-};
+let form=null;
 function buildModes(){
-  $('#s-mode').replaceChildren(...MODES[settings.cam]().map(([v,t])=>el('option',{value:v,text:t})));
-  $('#s-mode-l').textContent={h35n:'Réglage utilisé',al1:'Diaphragme utilisé',prima:'Focale et flash'}[settings.cam];
+  form=setFields(settings.cam);form.onchange=suggestBulb;
+  $('#s-set').replaceChildren(form.node);
+  if(settings.cam==='h35n')form.setMain(decodeMode('n'));
   st.lastMode=null;suggestMode();resetBulb();
 }
+function suggestBulb(){
+  const ok=st.evSet&&st.ev!=null&&!EX.on,t=ok?bulbT(st.ev,form.N()||8):0;
+  /* sous une demi-seconde, une pose à la main n'a pas de sens */
+  form.suggest(t>=0.5?(t>=10?Math.round(t):Math.round(t*10)/10):null);
+}
+function resetBulb(){form.setBulb(st.bulb&&BODIES[settings.cam].bulb?true:null);suggestBulb();}
 function suggestMode(){
   if(!st.evSet||st.ev==null)return;
   const m=st.bulb?(settings.cam==='al1'?'a8':'n'):verdict(st.ev).m;
-  if(m!==st.lastMode){$('#s-mode').value=m;st.lastMode=m;}
+  if(m!==st.lastMode){form.setMain(decodeMode(m));st.lastMode=m;}
   suggestBulb();
 }
+
 $('#bulb-sw').addEventListener('click',()=>{
   st.bulb=!st.bulb;
   $('#bulb-sw').setAttribute('aria-checked',String(st.bulb));
@@ -1464,18 +1487,15 @@ function renderShots(){
       box.append(skipRow(r,g.map(x=>x.n).reverse()));continue;
     }
     const meta=el('div',{class:'meta'},el('span',{text:s.t?dt(s.t):'notée après coup'}));
-    const md=s.mode!=null?s.mode:(cam==='h35n'&&s.t?(s.flash?'fl':'n'):'');
-    if(s.ev!=null&&cam!=='h35n'){
-      meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));
-      if(md[0]==='a'&&!s.bulb)meta.append(el('span',{class:'tag',text:'≈ '+al1Speed(+md.slice(1),s.ev,r.iso)}));
-      const N=modeN(md,cam);
-      if(N&&s.bulb>0&&s.bulb!==true)meta.append(el('span',{class:'tag',text:diaph(log2(s.bulb/al1Time(N,s.ev,r.iso)))}));
-    }else if(s.ev!=null){meta.append(el('span',{class:'tag',text:'EV '+fmt(s.ev)}));if(s.bulb!==true)meta.append(el('span',{class:'tag',text:diaph(deltaFor(s.ev,md,r.iso)+(s.bulb?log2(s.bulb/SHUTTER):0))}));}
-    if(md==='f8')meta.append(el('span',{class:'tag fl',text:'f/8 sans pile'}));
-    if(md==='fl')meta.append(el('span',{class:'tag fl',text:'flash'}));
-    if(md[0]==='a')meta.append(el('span',{class:'tag',text:fN(+md.slice(1))}));
-    if(md[0]==='p'){meta.append(el('span',{class:'tag',text:md.slice(1,3)+' mm'}));if(md.endsWith('f'))meta.append(el('span',{class:'tag fl',text:'flash'}));}
-    if(s.bulb)meta.append(el('span',{class:'tag',text:('Pose B '+fmtB(s.bulb)).trim()}));
+    const v=shotSet(s,cam),T=shotTime(v,cam),tag=(t,c)=>meta.append(el('span',{class:'tag'+(c||''),text:t}));
+    if(v.focal)tag(v.focal+' mm');
+    if(v.N)tag(fN(v.N));
+    if(v.bulb)tag(('Pose B '+fmtB(v.bulb)).trim());
+    else if(v.T)tag(fmtB(v.T));
+    else if(cam==='al1'&&v.N&&s.ev!=null)tag('≈ '+al1Speed(v.N,s.ev,r.iso));
+    if(v.flash)tag('flash',' fl');
+    if(s.ev!=null)tag('EV '+fmt(s.ev));
+    if(s.ev!=null&&v.N&&T)tag(diaph(log2(T/al1Time(v.N,s.ev,r.iso))));
     if(s.star)meta.append(el('span',{class:'tag',text:'★ filtre étoile'}));
     box.append(el('div',{class:'item'},el('span',{class:'n',text:pad(s.n)}),el('div',{class:'txt',text:s.note||'Sans note'}),meta,editBox(r,s)));
   }
@@ -1502,13 +1522,21 @@ function editBox(r,s){
   const n=s.n,len=r.shots.length;
   const note=el('input',{type:'text',value:s.note||'',placeholder:'Lieu, sujet',autocomplete:'off','aria-label':'Lieu, sujet'});
   const num=el('input',{type:'number',value:String(n),inputmode:'numeric',min:'1',max:String(r.frames),'aria-label':'Numéro de la vue'});
-  const bulb=BODIES[camOf(r)].bulb?bulbField(s.bulb||null):null;
+  const cam=camOf(r),set=setFields(cam);set.set(shotSet(s,cam));
+  const ev=el('input',{type:'text',inputmode:'decimal',value:s.ev!=null?String(s.ev).replace('.',','):'',placeholder:'Pas de mesure',autocomplete:'off','data-f':'ev'});
+  const star=el('input',{type:'checkbox','data-f':'star'});star.checked=!!s.star;
+  const err=el('p',{class:'small','aria-live':'polite'});
   const msg=el('p',{class:'muted','aria-live':'polite'});
   const val=()=>{const v=Number(num.value);return Number.isInteger(v)&&v>=1&&v<=r.frames?v:null;};
   const ok=el('button',{class:'btn small primary',type:'button',onclick:()=>{
-    const v=val(),b=bulb?bulb.get():null;if(v==null)return;
-    if(b===undefined){bulb.bad();return;}
-    const o=clone(items[r.id]);o.shots[n-1].note=note.value.trim();o.shots[n-1].bulb=b;items[o.id]=o;
+    const v=val();if(v==null)return;
+    const nv=set.get();if(!nv)return;
+    const x=ev.value.trim().replace(',','.').replace('−','-'),e=x===''?null:Number(x);
+    if(e!==null&&!(e>=-6&&e<=20)){err.textContent='La lumière s’écrit en EV, entre −6 et 20.';ev.focus();return;}
+    const o=clone(items[r.id]),k=o.shots[n-1];
+    delete k.mode;delete k.star;
+    Object.assign(k,nv,{note:note.value.trim(),ev:e},cam==='h35n'&&star.checked?{star:true}:{});
+    items[o.id]=o;
     if(v===n)save(o);else moveShot(o,n,v);
   }},'Enregistrer');
   const show=()=>{
@@ -1524,9 +1552,12 @@ function editBox(r,s){
   num.addEventListener('input',show);show();
   const full=len>=r.frames;
   return el('details',{class:'small'},el('summary',{text:'Modifier'}),el('div',{class:'edit'},
-    note,bulb&&bulb.node,
+    note,el('h3',{text:'Réglages'}),set.node,
+    cam==='h35n'?el('label',{class:'check'},star,el('span',{text:'Filtre étoile ★'})):null,
+    el('label',{class:'field'},el('span',{text:'Lumière mesurée (EV)'}),ev),
+    el('h3',{text:'Numéro de la vue'}),
     el('div',{class:'stepper'},el('button',{class:'btn',type:'button','aria-label':'Numéro précédent',onclick:()=>step(-1)},'−'),num,el('button',{class:'btn',type:'button','aria-label':'Numéro suivant',onclick:()=>step(1)},'+')),
-    msg,ok,
+    msg,err,ok,
     el('div',{class:'btns'},
       el('button',{class:'btn small',type:'button',disabled:full,onclick:()=>insertBefore(r,n)},'Insérer une vue avant'),
       twoStep(el('button',{class:'btn small',type:'button'},'Retirer cette vue'),()=>removeAt(r,n))),
@@ -1585,9 +1616,8 @@ function addShot(){
   if(!r||r.status!=='cours'||r.shots.length>=r.frames)return;
   const o=clone(r);
   const withEv=$('#s-attach').checked&&st.evSet;
-  const mode=$('#s-mode').value,bulb=BODIES[settings.cam].bulb?shotBulb.get():null;
-  if(bulb===undefined){shotBulb.bad();return;}
-  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,mode,bulb,note:$('#s-note').value.trim(),...(settings.cam==='h35n'&&$('#s-star').checked?{star:true}:{})});
+  const set=form.get();if(!set)return;
+  o.shots.push({n:o.shots.length+1,t:Date.now(),ev:withEv?Math.round(st.ev*10)/10:null,...set,note:$('#s-note').value.trim(),...(settings.cam==='h35n'&&$('#s-star').checked?{star:true}:{})});
   $('#s-note').value='';
   closeSkip();resetBulb();save(o);
 }
