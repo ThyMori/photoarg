@@ -1,4 +1,4 @@
-const CACHE = 'h35n-v16'; // garder égal au numéro affiché dans index.html (.ver)
+const CACHE = 'h35n-v17'; // garder égal au numéro affiché dans index.html (.ver)
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
