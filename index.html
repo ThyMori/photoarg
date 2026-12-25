@@ -161,8 +161,9 @@ details[open] summary{margin-bottom:10px}
 .stepper{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:8px}
 .stepper input{text-align:center;font-family:var(--f-mono);font-size:1.3rem}
 .panel{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.item>details{grid-column:2}
+.edit{display:flex;flex-direction:column;gap:10px}
 .item.skipped .n{color:var(--muted)}
-.item.skipped details{grid-column:2}
 .item.skipped .n{grid-row:span 1}
 .arch{display:flex;flex-direction:column;gap:8px}
 .arch .chip .nm{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
@@ -219,7 +220,7 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
 <body>
 <div class="wrap">
   <header class="top">
-    <span class="eyebrow"><span id="cam-full">Kodak Ektar H35N · demi-format</span> · <span class="ver" title="Version de l'appli">v15 · 25/12/2026</span></span>
+    <span class="eyebrow"><span id="cam-full">Kodak Ektar H35N · demi-format</span> · <span class="ver" title="Version de l'appli">v16 · 25/12/2026</span></span>
     <div class="titlerow">
       <h1 id="cam-title">Carnet H35N</h1>
       <button class="sw" id="bulb-sw" type="button" role="switch" aria-checked="false"><span>Mode bulb</span><span class="track" aria-hidden="true"></span></button>
@@ -1422,8 +1423,58 @@ function renderShots(){
     if(md[0]==='p'){meta.append(el('span',{class:'tag',text:md.slice(1,3)+' mm'}));if(md.endsWith('f'))meta.append(el('span',{class:'tag fl',text:'flash'}));}
     if(s.bulb)meta.append(el('span',{class:'tag',text:'B '+fmtT(s.bulb)}));
     if(s.star)meta.append(el('span',{class:'tag',text:'★ filtre étoile'}));
-    box.append(el('div',{class:'item'},el('span',{class:'n',text:pad(s.n)}),el('div',{class:'txt',text:s.note||'Sans note'}),meta));
+    box.append(el('div',{class:'item'},el('span',{class:'n',text:pad(s.n)}),el('div',{class:'txt',text:s.note||'Sans note'}),meta,editBox(r,s)));
   }
+}
+/* corriger l'ordre des vues : la position dans la liste donne le numéro */
+const renum=o=>{o.shots.forEach((s,i)=>{s.n=i+1;});return o;};
+function insertBefore(r,n){
+  const o=clone(items[r.id]);
+  if(o.shots.length>=o.frames)return;
+  o.shots.splice(n-1,0,{n,skip:uid('s')});save(renum(o));
+}
+function removeAt(r,n){const o=clone(items[r.id]);o.shots.splice(n-1,1);save(renum(o));}
+/* place libre : la vue la prend et son ancien numéro devient « non noté » ; place occupée : les deux vues s'échangent */
+function moveShot(r,n,to){
+  const o=clone(items[r.id]),id=uid('s'),last=n===o.shots.length;
+  while(o.shots.length<to)o.shots.push({n:0,skip:id});
+  const a=o.shots[n-1],b=o.shots[to-1];
+  o.shots[to-1]=a;o.shots[n-1]=b.skip?{n:0,skip:id}:b;
+  /* la dernière vue recule : le compteur recule avec elle */
+  if(last&&to<n)while(o.shots[o.shots.length-1].skip)o.shots.pop();
+  save(renum(o));
+}
+function editBox(r,s){
+  const n=s.n,len=r.shots.length;
+  const note=el('input',{type:'text',value:s.note||'',placeholder:'Lieu, sujet',autocomplete:'off','aria-label':'Lieu, sujet'});
+  const num=el('input',{type:'number',value:String(n),inputmode:'numeric',min:'1',max:String(r.frames),'aria-label':'Numéro de la vue'});
+  const msg=el('p',{class:'muted','aria-live':'polite'});
+  const val=()=>{const v=Number(num.value);return Number.isInteger(v)&&v>=1&&v<=r.frames?v:null;};
+  const ok=el('button',{class:'btn small primary',type:'button',onclick:()=>{
+    const v=val();if(v==null)return;
+    const o=clone(items[r.id]);o.shots[n-1].note=note.value.trim();items[o.id]=o;
+    if(v===n)save(o);else moveShot(o,n,v);
+  }},'Enregistrer');
+  const show=()=>{
+    const v=val();ok.disabled=v==null;
+    if(v==null)msg.textContent='Choisis un numéro entre 1 et '+r.frames+'.';
+    else if(v===n)msg.textContent='Change le numéro pour déplacer la vue.';
+    else{
+      const t=r.shots[v-1];
+      msg.textContent=t&&!t.skip?'Échange : cette vue devient la '+pad(v)+', et « '+(t.note||'Sans note')+' » devient la '+pad(n)+'.':'Cette vue devient la '+pad(v)+(n===len&&v<n?', et le compteur reprend juste après.':', et la '+pad(n)+' devient « non notée ».');
+    }
+  };
+  const step=d=>{num.value=String(clamp((val()||n)+d,1,r.frames));show();};
+  num.addEventListener('input',show);show();
+  const full=len>=r.frames;
+  return el('details',{class:'small'},el('summary',{text:'Modifier'}),el('div',{class:'edit'},
+    note,
+    el('div',{class:'stepper'},el('button',{class:'btn',type:'button','aria-label':'Numéro précédent',onclick:()=>step(-1)},'−'),num,el('button',{class:'btn',type:'button','aria-label':'Numéro suivant',onclick:()=>step(1)},'+')),
+    msg,ok,
+    el('div',{class:'btns'},
+      el('button',{class:'btn small',type:'button',disabled:full,onclick:()=>insertBefore(r,n)},'Insérer une vue avant'),
+      twoStep(el('button',{class:'btn small',type:'button'},'Retirer cette vue'),()=>removeAt(r,n))),
+    el('p',{class:'muted',text:full?'Pellicule pleine : retire une vue pour pouvoir en insérer une.':'Insérer ou retirer décale d’un numéro '+(n<len?'toutes les vues suivantes.':'la suite du carnet.')})));
 }
 /* groupe de vues sautées, avec de quoi en compléter une après coup */
 function skipRow(r,ns){
@@ -1439,7 +1490,8 @@ function skipRow(r,ns){
   inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
   return el('div',{class:'item skipped'},el('span',{class:'n',text:pad(a)}),
     el('div',{class:'txt muted',text:ns.length>1?'à '+pad(b)+' · '+ns.length+' vues non notées':'Vue non notée'}),
-    el('details',{class:'small'},el('summary',{text:'Compléter après coup'}),el('div',{style:'display:flex;flex-direction:column;gap:8px'},sel,inp,el('button',{class:'btn small',type:'button',onclick:go},'Noter cette vue'))));
+    el('details',{class:'small'},el('summary',{text:'Compléter après coup'}),el('div',{style:'display:flex;flex-direction:column;gap:8px'},sel,inp,el('button',{class:'btn small',type:'button',onclick:go},'Noter cette vue'),
+      el('button',{class:'btn small',type:'button',onclick:()=>removeAt(r,+sel.value)},'Retirer cette vue vide'),el('p',{class:'muted',text:'Retirer décale d’un numéro toutes les vues suivantes.'}))));
 }
 /* sauter des vues : on donne le numéro de la prochaine vue, celles d'avant sont comptées « non notées » */
 const skipBounds=r=>[r.shots.length+2,r.frames+1];
